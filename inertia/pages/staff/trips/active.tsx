@@ -6,8 +6,10 @@ import {
   IconBrandWhatsapp,
   IconCamera,
   IconCheck,
+  IconMapPin,
   IconNavigation,
   IconPhone,
+  IconPlayerSkipForward,
   IconRoute,
 } from '@tabler/icons-react'
 import { cn } from 'cn'
@@ -41,6 +43,7 @@ type ActiveTrip = {
   isHeldByMe: boolean
   canAct: boolean
   hasArrived: boolean
+  arrivedAtLabel: string | null
   recipientName: string
   recipientPhone: string
   whatsappUrl: string | null
@@ -219,7 +222,7 @@ export default function StaffActiveTrip({ queue, tilesUrl, devWarning, skipReaso
   return (
     <>
       <Head title={`${trip.orderNumber} · ${isPickup ? 'Tugas jemput' : 'Tugas antar'}`} />
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4.5 px-4 py-5 pb-24 md:px-10 md:py-9 md:pb-12">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4.5 px-4 py-5 md:px-10 md:py-9">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-sm text-muted-foreground">
@@ -363,33 +366,55 @@ export default function StaffActiveTrip({ queue, tilesUrl, devWarning, skipReaso
                 yang dapat menandai tiba, menyelesaikan, atau melewati tugas ini.
               </Note>
             ) : panel === 'idle' ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-12 flex-1 gap-2 rounded-full px-5"
-                  isDisabled={trip.hasArrived || isSubmitting}
-                  onPress={handleArrived}
-                >
-                  {trip.hasArrived && <IconCheck className="size-4" />}
-                  {trip.hasArrived ? 'Sudah tiba' : 'Tandai sudah tiba'}
-                </Button>
-                <Button
-                  type="button"
-                  className="min-h-12 flex-1 gap-2 rounded-full px-5"
-                  onPress={() => setPanel('finish')}
-                >
-                  <IconCamera className="size-4.5" />
-                  {isPickup ? 'Selesai jemput' : 'Selesai antar'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-12 rounded-full px-3 text-destructive hover:bg-red-50 hover:text-destructive"
-                  onPress={() => setPanel('skip')}
-                >
-                  Lewati
-                </Button>
+              <div className="flex flex-col gap-2.5">
+                {trip.hasArrived && (
+                  <span
+                    className={cn(
+                      'inline-flex h-7 w-fit items-center gap-1.5 rounded-full px-3 text-xs font-semibold tabular-nums',
+                      STAGE_TONES.selesai
+                    )}
+                  >
+                    <IconCheck aria-hidden="true" className="size-3.5" />
+                    Tiba {trip.arrivedAtLabel ?? ''}
+                  </span>
+                )}
+                <div className="flex items-center gap-2">
+                  {!trip.hasArrived ? (
+                    <Button
+                      type="button"
+                      className="min-h-13 flex-1 gap-2 rounded-full px-5 text-base"
+                      isDisabled={isSubmitting}
+                      onPress={handleArrived}
+                    >
+                      <IconMapPin className="size-5" />
+                      Sudah tiba
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      className="min-h-13 flex-1 gap-2 rounded-full px-5 text-base"
+                      onPress={() => setPanel('finish')}
+                    >
+                      <IconCamera className="size-5" />
+                      {isPickup ? 'Selesai jemput' : 'Selesai antar'}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Lewati tugas ini"
+                    className="size-13 shrink-0 rounded-full bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive"
+                    onPress={() => setPanel('skip')}
+                  >
+                    <IconPlayerSkipForward className="size-5" />
+                  </Button>
+                </div>
+                {!trip.hasArrived && (
+                  <p className="text-center text-xs text-muted-foreground">
+                    Tekan saat sudah di lokasi. Foto bukti dibuka setelahnya.
+                  </p>
+                )}
               </div>
             ) : panel === 'finish' ? (
               <form

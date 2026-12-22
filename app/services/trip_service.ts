@@ -482,6 +482,12 @@ export default class TripService {
         }
         this.#authorizeTripActor(staff, locked)
 
+        if (locked.tripArrivedAt === null) {
+          throw new Exception('Tandai sudah tiba dulu sebelum menyelesaikan tugas.', {
+            status: 409,
+          })
+        }
+
         const photo = await this.proofPhotos.storeUploadedPhoto(
           locked,
           staff,

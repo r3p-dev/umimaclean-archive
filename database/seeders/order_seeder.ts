@@ -199,6 +199,8 @@ export default class OrderSeeder extends BaseSeeder {
       note: demo.index === 0 ? 'Tolong telepon dulu sebelum datang.' : null,
       requestKey: `seed-${demo.index}`,
       tripStaffId: status === S.COURIER_EN_ROUTE || status === S.IN_DELIVERY ? staff.id : null,
+      // Show both states in the active-trip screens: pickup before arrival, delivery after arrival.
+      tripArrivedAt: status === S.IN_DELIVERY ? at(60) : null,
       deliveredToName: status === S.COMPLETED && demo.address ? demo.address.recipientName : null,
       createdAt: at(0),
     })

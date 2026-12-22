@@ -241,6 +241,9 @@ export default class TripsController {
             isHeldByMe: active.order.tripStaffId === user.id,
             canAct: active.canAct,
             hasArrived: active.hasArrived,
+            arrivedAtLabel: active.order.tripArrivedAt
+              ? active.order.tripArrivedAt.setZone(ZONE).toFormat('HH.mm')
+              : null,
             recipientName: active.address.recipientName,
             recipientPhone: active.address.recipientPhone,
             whatsappUrl:
