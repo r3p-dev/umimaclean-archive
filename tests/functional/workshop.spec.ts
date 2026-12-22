@@ -491,4 +491,34 @@ test.group('Workshop queue & inspection (STAFF-8, STAFF-9, SVC-3, MSG-1.3)', (gr
     await collectOrder.refresh()
     assert.equal(collectOrder.status, OrderStatus.COMPLETED)
   })
+
+  test('refuses saving an inspection item without a main service (STAFF-9)', async ({
+    assert,
+    client,
+  }) => {
+    const { customer, staff } = await createActors()
+    const order = await createPickedUpOrder(customer, 'wk-no-main', OrderStatus.IN_INSPECTION)
+
+    const res = await client
+      .post(`/staf/proses/${order.id}/periksa`)
+      .withCsrfToken()
+      .loginAs(staff)
+      .json({
+        items: [
+          {
+            itemKind: ItemKind.SHOE,
+            name: 'Nike Air Force 1',
+            size: '42',
+            mainServiceId: null,
+          },
+        ],
+      })
+      .redirects(0)
+    res.assertStatus(302)
+
+    await order.refresh()
+    assert.equal(order.status, OrderStatus.IN_INSPECTION)
+    const bills = await Bill.query().where('order_id', order.id)
+    assert.lengthOf(bills, 0)
+  })
 })

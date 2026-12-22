@@ -71,6 +71,7 @@ test.group(
       await page.getByRole('button', { name: 'Mulai periksa' }).first().click()
       await page.getByText('Kata pelanggan').locator('visible=true').waitFor()
       assert.deepEqual(await axeViolations(page), [], 'inspection')
+      await page.getByRole('button', { name: /Mild ·/ }).click()
       await page.getByRole('button', { name: 'Simpan & kirim tagihan' }).click()
       const billLink = page.getByRole('link', { name: 'Kirim tagihan via WhatsApp' })
       await billLink.waitFor()
@@ -113,6 +114,9 @@ test.group(
       await page.locator('#intake-photos').setInputFiles(PHOTO)
       await page.getByRole('button', { name: /Simpan & Lanjut ke Pemeriksaan/ }).click()
       await page.waitForURL(/\/staf\/proses\/\d+\/periksa$/)
+      // The walk-in starts with 1 shoe plus the 1 helmet added above; pick a main service for both.
+      await page.getByRole('button', { name: /Mild ·/ }).click()
+      await page.getByRole('button', { name: /Helmet Spa Reguler/ }).click()
       await page.getByRole('button', { name: 'Simpan & kirim tagihan' }).click()
       await page.waitForURL(/\/staf\/transaksi\/\d+\/bayar$/)
       assert.deepEqual(await axeViolations(page), [], 'walk-in pay')

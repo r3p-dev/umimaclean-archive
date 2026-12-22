@@ -118,12 +118,19 @@ test.group('Workshop browser flow (STAFF-8, STAFF-9, MSG-1.3)', (group) => {
       }
       assert.deepEqual(await axeViolations(page), [])
 
-      // Bag size + material pills auto-select "Tas <size> · <material>" (D157).
+      // Inspection starts empty (no main service preselected) and refuses saving until picked.
+      await page.getByText('—', { exact: true }).waitFor({ state: 'visible' })
+      await page.getByRole('button', { name: 'Simpan & kirim tagihan' }).click()
+      await page.getByRole('alert').filter({ hasText: 'Pilih layanan utama' }).waitFor()
+
+      // Bag size + material pills auto-select "Tas <size> · <material>" only once BOTH are picked.
       await page.getByRole('button', { name: 'Tas', exact: true }).click()
       await page.getByRole('button', { name: 'Medium', exact: true }).click()
+      assert.equal(await page.getByText('Layanan utama otomatis').count(), 0)
       await page.getByRole('button', { name: 'Kulit', exact: true }).click()
       await page.getByText('Tas Medium · kulit').waitFor({ state: 'visible' })
       await page.getByRole('button', { name: 'Sepatu', exact: true }).click()
+      await page.getByRole('button', { name: /Mild ·/ }).click()
 
       await page.getByRole('button', { name: 'Simpan & kirim tagihan' }).click()
       await page
