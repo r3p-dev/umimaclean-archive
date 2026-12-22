@@ -68,7 +68,7 @@ type DraftItem = {
   itemKind: 'shoe' | 'bag' | 'helmet'
   name: string
   size: string
-  bagMaterial: BagMaterialOption
+  bagMaterial: BagMaterialOption | null
   conditionNote: string
   mainServiceId: number | null
   mainChargedPrice: string
@@ -98,16 +98,12 @@ type Props = {
   services: ServiceOption[]
 }
 
-function defaultMainServiceId(services: ServiceOption[], kind: 'shoe' | 'bag' | 'helmet') {
-  const match = services.find((s) => s.type === ServiceType.MAIN && s.itemKinds.includes(kind))
-  return match?.id ?? null
-}
-
 function findBagService(
   services: ServiceOption[],
   size: string,
-  material: BagMaterialOption
+  material: BagMaterialOption | null
 ): ServiceOption | null {
+  if (!size || !material) return null
   const target = `Tas ${size} · ${material}`
   return (
     services.find(
@@ -128,12 +124,8 @@ function parseBagServiceName(
   }
 }
 
-function normalizeBagSize(raw: string | null | undefined): BagSizeOption {
-  const value = (raw ?? '').trim().toLowerCase()
-  if (value === 'medium' || value === 'm') return 'Medium'
-  if (value === 'large' || value === 'l') return 'Large'
-  if (value === 'x-large' || value === 'xlarge' || value === 'xl') return 'X-Large'
-  return 'Small'
+function isBagSize(raw: string): raw is BagSizeOption {
+  return (BAG_SIZES as readonly string[]).includes(raw)
 }
 
 function buildInitialDrafts(
@@ -143,9 +135,10 @@ function buildInitialDrafts(
 ): DraftItem[] {
   const byId = new Map(services.map((s) => [s.id, s]))
 
+  // Only a saved inspection (re-inspection before payment) restores its previous choices.
   if (inspectedItems.length > 0) {
     return inspectedItems.map((item) => {
-      const mainId = item.mainServiceId ?? defaultMainServiceId(services, item.itemKind)
+      const mainId = item.mainServiceId
       const parsedBag =
         item.itemKind === 'bag'
           ? parseBagServiceName(mainId ? byId.get(mainId)?.name : undefined)
@@ -153,9 +146,8 @@ function buildInitialDrafts(
       return {
         itemKind: item.itemKind,
         name: item.name,
-        size:
-          item.itemKind === 'bag' ? (parsedBag?.size ?? normalizeBagSize(item.size)) : item.size,
-        bagMaterial: parsedBag?.material ?? 'kanvas',
+        size: parsedBag?.size ?? item.size,
+        bagMaterial: parsedBag?.material ?? null,
         conditionNote: item.conditionNote,
         mainServiceId: mainId,
         mainChargedPrice: item.mainChargedPrice !== null ? String(item.mainChargedPrice) : '',
@@ -167,49 +159,27 @@ function buildInitialDrafts(
   }
 
   if (declaredItems.length > 0) {
-    return declaredItems.map((item) => {
-      if (item.itemKind === 'bag') {
-        const size = normalizeBagSize(item.size)
-        const bagSvc = findBagService(services, size, 'kanvas')
-        const fallbackId = bagSvc?.id ?? defaultMainServiceId(services, 'bag')
-        const fallbackSvc = fallbackId ? byId.get(fallbackId) : undefined
-        return {
-          itemKind: 'bag',
-          name: [item.brand, item.type].filter(Boolean).join(' ').trim(),
-          size,
-          bagMaterial: 'kanvas',
-          conditionNote: '',
-          mainServiceId: fallbackId,
-          mainChargedPrice: fallbackSvc ? String(fallbackSvc.price) : '',
-          addons: [],
-        }
-      }
-      const mainId = defaultMainServiceId(services, item.itemKind)
-      const mainService = mainId ? byId.get(mainId) : undefined
-      return {
-        itemKind: item.itemKind,
-        name: [item.brand, item.type].filter(Boolean).join(' ').trim(),
-        size: item.size ?? '',
-        bagMaterial: 'kanvas',
-        conditionNote: '',
-        mainServiceId: mainId,
-        mainChargedPrice: mainService ? String(mainService.price) : '',
-        addons: [],
-      }
-    })
+    return declaredItems.map((item) => ({
+      itemKind: item.itemKind,
+      name: [item.brand, item.type].filter(Boolean).join(' ').trim(),
+      size: item.itemKind === 'bag' ? '' : (item.size ?? ''),
+      bagMaterial: null,
+      conditionNote: '',
+      mainServiceId: null,
+      mainChargedPrice: '',
+      addons: [],
+    }))
   }
 
-  const mainId = defaultMainServiceId(services, ItemKind.SHOE)
-  const mainService = mainId ? byId.get(mainId) : undefined
   return [
     {
       itemKind: ItemKind.SHOE,
       name: '',
       size: '',
-      bagMaterial: 'kanvas',
+      bagMaterial: null,
       conditionNote: '',
-      mainServiceId: mainId,
-      mainChargedPrice: mainService ? String(mainService.price) : '',
+      mainServiceId: null,
+      mainChargedPrice: '',
       addons: [],
     },
   ]
@@ -246,6 +216,7 @@ export default function WorkshopInspection({
   )
   const [isDirty, setIsDirty] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [missingMainErrors, setMissingMainErrors] = useState<Record<number, string>>({})
   const live = useLiveReload(
     [`orders/${order.id}`],
     ['order', 'declaredItems', 'inspectedItems', 'activeBill', 'whatsappUrl', 'services'],
@@ -256,37 +227,30 @@ export default function WorkshopInspection({
 
   function updateItem(index: number, patch: Partial<DraftItem>) {
     setIsDirty(true)
+    if (patch.mainServiceId) {
+      setMissingMainErrors((prev) => {
+        if (!(index in prev)) return prev
+        const next = { ...prev }
+        delete next[index]
+        return next
+      })
+    }
     setItems((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)))
   }
 
   function changeKind(index: number, kind: 'shoe' | 'bag' | 'helmet') {
-    if (kind === 'bag') {
-      const size: BagSizeOption = 'Small'
-      const material: BagMaterialOption = 'kanvas'
-      const bagSvc = findBagService(services, size, material)
-      updateItem(index, {
-        itemKind: 'bag',
-        size,
-        bagMaterial: material,
-        mainServiceId: bagSvc?.id ?? null,
-        mainChargedPrice: bagSvc ? String(bagSvc.price) : '',
-        addons: [],
-      })
-      return
-    }
-    const mainId = defaultMainServiceId(services, kind)
-    const mainService = mainId ? serviceById.get(mainId) : undefined
     updateItem(index, {
       itemKind: kind,
       size: '',
-      mainServiceId: mainId,
-      mainChargedPrice: mainService ? String(mainService.price) : '',
+      bagMaterial: null,
+      mainServiceId: null,
+      mainChargedPrice: '',
       addons: [],
     })
   }
 
-  function pickBagCombination(index: number, size: BagSizeOption, material: BagMaterialOption) {
-    const match = findBagService(services, size, material)
+  function pickBagCombination(index: number, size: string, material: BagMaterialOption | null) {
+    const match = size && material ? findBagService(services, size, material) : null
     updateItem(index, {
       size,
       bagMaterial: material,
@@ -316,18 +280,16 @@ export default function WorkshopInspection({
   function addItem() {
     if (items.length >= 60) return
     setIsDirty(true)
-    const mainId = defaultMainServiceId(services, ItemKind.SHOE)
-    const mainService = mainId ? serviceById.get(mainId) : undefined
     setItems((prev) => [
       ...prev,
       {
         itemKind: ItemKind.SHOE,
         name: '',
         size: '',
-        bagMaterial: 'kanvas',
+        bagMaterial: null,
         conditionNote: '',
-        mainServiceId: mainId,
-        mainChargedPrice: mainService ? String(mainService.price) : '',
+        mainServiceId: null,
+        mainChargedPrice: '',
         addons: [],
       },
     ])
@@ -336,16 +298,17 @@ export default function WorkshopInspection({
   function removeItem(index: number) {
     if (items.length <= 1) return
     setIsDirty(true)
+    setMissingMainErrors({})
     setItems((prev) => prev.filter((_, idx) => idx !== index))
   }
 
-  function itemPrice(item: DraftItem) {
-    const main = item.mainServiceId ? serviceById.get(item.mainServiceId) : undefined
-    const mainPrice = main
-      ? main.isStartingFrom
-        ? Math.max(main.price, Number.parseInt(item.mainChargedPrice || '0', 10) || main.price)
-        : main.price
-      : 0
+  function itemPrice(item: DraftItem): number | null {
+    if (item.mainServiceId === null) return null
+    const main = serviceById.get(item.mainServiceId)
+    if (!main) return null
+    const mainPrice = main.isStartingFrom
+      ? Math.max(main.price, Number.parseInt(item.mainChargedPrice || '0', 10) || main.price)
+      : main.price
     const addonTotal = item.addons.reduce((acc, addon) => {
       const svc = serviceById.get(addon.serviceId)
       if (!svc) return acc
@@ -357,10 +320,21 @@ export default function WorkshopInspection({
     return mainPrice + addonTotal
   }
 
-  const estimatedTotal = items.reduce((sum, item) => sum + itemPrice(item), 0)
+  const estimatedTotal = items.reduce((sum, item) => sum + (itemPrice(item) ?? 0), 0)
 
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault()
+    const missing: Record<number, string> = {}
+    items.forEach((item, index) => {
+      if (item.mainServiceId === null) {
+        missing[index] = 'Pilih layanan utama'
+      }
+    })
+    if (Object.keys(missing).length > 0) {
+      setMissingMainErrors(missing)
+      return
+    }
+    setMissingMainErrors({})
     setSubmitting(true)
     router.post(
       urlFor('staff.process.inspect.save', { id: order.id }),
@@ -546,18 +520,23 @@ export default function WorkshopInspection({
                     (s) => s.type === ServiceType.ADDON && s.itemKinds.includes(item.itemKind)
                   )
                   const isBag = item.itemKind === 'bag'
-                  const bagAutoMatch = isBag
+                  const bagHasBoth = isBag && isBagSize(item.size) && item.bagMaterial !== null
+                  const bagAutoMatch = bagHasBoth
                     ? findBagService(services, item.size, item.bagMaterial)
                     : null
                   const selectedMain = item.mainServiceId
                     ? serviceById.get(item.mainServiceId)
                     : undefined
-                  const bagHint = isBag
-                    ? (findBagService(services, item.size, item.bagMaterial)?.description ??
-                      findBagService(services, item.size, 'kanvas')?.description ??
-                      findBagService(services, item.size, 'kulit')?.description ??
-                      null)
-                    : null
+                  const bagHint =
+                    isBag && isBagSize(item.size)
+                      ? (findBagService(services, item.size, item.bagMaterial)?.description ??
+                        findBagService(services, item.size, 'kanvas')?.description ??
+                        findBagService(services, item.size, 'kulit')?.description ??
+                        null)
+                      : null
+                  const mainError =
+                    missingMainErrors[index] ?? errors[`items.${index}.mainServiceId`]
+                  const priceForItem = itemPrice(item)
 
                   return (
                     <section key={index} className="flex flex-col gap-3.5 rounded-3xl bg-card p-5">
@@ -677,13 +656,7 @@ export default function WorkshopInspection({
                                     key={mat.value}
                                     type="button"
                                     aria-pressed={isSelected}
-                                    onClick={() =>
-                                      pickBagCombination(
-                                        index,
-                                        normalizeBagSize(item.size),
-                                        mat.value
-                                      )
-                                    }
+                                    onClick={() => pickBagCombination(index, item.size, mat.value)}
                                     className={cn(
                                       'min-h-10 cursor-pointer rounded-full border px-3.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                                       isSelected
@@ -711,25 +684,56 @@ export default function WorkshopInspection({
                         />
                       </div>
 
-                      {isBag && bagAutoMatch ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
-                          <span>
-                            Layanan utama otomatis:{' '}
-                            <strong className="font-semibold">{bagAutoMatch.name}</strong>
-                          </span>
-                          <strong className="whitespace-nowrap tabular-nums">
-                            {bagAutoMatch.isStartingFrom ? 'Mulai ' : ''}
-                            {formatRupiah(bagAutoMatch.price)}
-                          </strong>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col gap-2">
-                          {isBag && !bagAutoMatch && (
+                      {isBag ? (
+                        bagAutoMatch ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
+                            <span>
+                              Layanan utama otomatis:{' '}
+                              <strong className="font-semibold">{bagAutoMatch.name}</strong>
+                            </span>
+                            <strong className="whitespace-nowrap tabular-nums">
+                              {bagAutoMatch.isStartingFrom ? 'Mulai ' : ''}
+                              {formatRupiah(bagAutoMatch.price)}
+                            </strong>
+                          </div>
+                        ) : bagHasBoth ? (
+                          <div className="flex flex-col gap-2">
                             <p className="rounded-2xl bg-muted px-4 py-2.5 text-xs text-muted-foreground">
                               Kombinasi ini belum punya layanan aktif — pilih layanan utama di
                               bawah.
                             </p>
-                          )}
+                            <span className="text-sm font-semibold">Layanan utama</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {mainServices.map((svc) => {
+                                const selected = item.mainServiceId === svc.id
+                                return (
+                                  <button
+                                    key={svc.id}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    onClick={() =>
+                                      updateItem(index, {
+                                        mainServiceId: svc.id,
+                                        mainChargedPrice: String(svc.price),
+                                      })
+                                    }
+                                    className={cn(
+                                      'min-h-10 cursor-pointer rounded-full border px-3.5 py-2 text-left text-sm leading-snug transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                                      selected
+                                        ? 'border-primary bg-accent font-semibold text-primary'
+                                        : 'border-border bg-card font-medium text-foreground hover:bg-muted'
+                                    )}
+                                  >
+                                    {svc.name} · {formatRupiah(svc.price)}
+                                    {svc.isStartingFrom ? '+' : ''}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        ) : null
+                      ) : (
+                        <div className="flex flex-col gap-2">
                           <span className="text-sm font-semibold">Layanan utama</span>
                           <div className="flex flex-wrap gap-1.5">
                             {mainServices.map((svc) => {
@@ -759,6 +763,11 @@ export default function WorkshopInspection({
                             })}
                           </div>
                         </div>
+                      )}
+                      {mainError && (
+                        <p role="alert" className="text-xs font-medium text-destructive">
+                          {mainError}
+                        </p>
                       )}
 
                       {selectedMain && selectedMain.isStartingFrom && (
@@ -854,7 +863,7 @@ export default function WorkshopInspection({
                       <div className="flex items-center justify-between border-t border-border pt-3">
                         <span className="text-sm text-muted-foreground">Harga barang ini</span>
                         <strong className="text-base font-bold tabular-nums">
-                          {formatRupiah(itemPrice(item))}
+                          {priceForItem !== null ? formatRupiah(priceForItem) : '—'}
                         </strong>
                       </div>
                     </section>
