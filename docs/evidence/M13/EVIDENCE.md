@@ -1476,3 +1476,32 @@ Owner-requested fix on `inertia/pages/staff/process/inspection.tsx` (one-line no
 | --- | --- | --- |
 | `workshop.spec.ts` (functional) + `workshop_flow.spec.ts` | PASS | `tmp/evidence/M13/logs/stop10-fix1.log` |
 | `staff_journey` + `every_page_axe` (`staff pages`) + `lint` + `typecheck` | PASS | `tmp/evidence/M13/logs/stop10-fix1-rerun.log` |
+
+---
+
+## Stop 11: Transaksi baru and Bayar di kasir
+
+Redesign of the walk-in intake form (`pages/staff/walk_in.tsx`) and counter payment screen (`pages/staff/walk_in_pay.tsx`) from the approved staff boards, closing the staff area (Stops 8–11). Decision recorded as **D158** in `docs/ARCHITECTURE.md` §7.
+
+### What changed
+
+- `inertia/pages/staff/walk_in.tsx` — two-column desktop layout (`md:`): left white `rounded-3xl` cards for **Pelanggan** (`PhoneInput`, manual `"Cari pelanggan"` outline pill, `STAGE_TONES.selesai` found-account banner, name input), **Barang** (round `−`/`+` steppers per kind), **Pengembalian** (pills for `"Ambil di toko"`, `"Antar ke alamat utama"` when present, `"Antar ke alamat lain"`/`"Antar ke alamat"`, `PlaceSearch` + `PinPicker` on delivery, optional note); sticky right card for **Foto penerimaan** (3-slot `aspect-square rounded-2xl` grid with preview/delete, `"Simpan & lanjut periksa"`, localStorage persistence note). Fixed bottom submit bar on phones (`md:hidden`); `"Bersihkan formulir"` kept as a small outline pill in the header. Added `aria-label="Foto penerimaan"` on the hidden file input (`#intake-photos`) to satisfy axe.
+- `inertia/pages/staff/walk_in_pay.tsx` — removed `StaffPageTitle` (last remaining use) and the extra bill-lines card. Centered `max-w-xl` layout with `"Bayar di kasir · <nomor>"`, large total `h1`, and method pills (`Tunai` / `QRIS`, only enabled ones per PAY-5). **Tunai:** white `rounded-3xl` card with large pill input, quick-amount outline pills, live `"Kembalian"` (`text-foreground`) / `"Uang kurang"` (`text-destructive`), and `"Terima pembayaran tunai"`. **QRIS:** `QrisPaymentPanel` with `"Minta pelanggan scan kode ini. Halaman berpindah sendiri saat pembayaran masuk."` Paid state (`Cetak struk`, `Transaksi baru`) restyled as a white `rounded-3xl` card.
+- `tests/browser/walk_in_flow.spec.ts`, `tests/browser/journeys/staff_journey.spec.ts` — updated headings, button labels, QRIS method pill click, and explicit inspection service selection (empty inspection from Stop 10 fix1).
+
+### Verification
+
+| Criterion | Status | Log |
+| --- | --- | --- |
+| Stop 11 tests + `every_page_axe` (`staff pages`) + `lint` + `typecheck` + `knip` | PASS | `tmp/evidence/M13/logs/stop11-verify-2.log` |
+
+In `stop11-verify`, the only failure was axe `label: #intake-photos` on `walk_in.tsx`. After adding `aria-label="Foto penerimaan"`, `stop11-verify-2` exited `0` (all Stop 11 browser tests, `staff_journey`, `every_page_axe` staff pages, `lint`, `typecheck`, `knip`).
+
+### Screenshots (Stop 11)
+
+- `tmp/evidence/M13/screenshots/walk-in-form-360.png` / `1440.png` — Transaksi baru: `"Bersihkan formulir"` pill, Pelanggan, Barang round steppers, Pengembalian pills, 3-slot Foto penerimaan card, fixed bottom bar on phone.
+- `tmp/evidence/M13/screenshots/walk-in-pay-cash-360.png` / `1440.png` — Bayar di kasir (Tunai): `"Bayar di kasir · <nomor>"`, large total `h1`, Tunai/QRIS pills, large input, quick-amount outline pills, live `"Kembalian"` in `text-foreground`, `"Terima pembayaran tunai"`.
+- `tmp/evidence/M13/screenshots/walk-in-short-cash-360.png` — 360 px short cash state: field error under input and `"Uang kurang Rp94.000"` in `text-destructive`.
+- `tmp/evidence/M13/screenshots/walk-in-pay-qris-360.png` / `1440.png` — Bayar di kasir (QRIS): `QrisPaymentPanel` with rendered QR code, countdown `14:59`, and `"Minta pelanggan scan kode ini. Halaman berpindah sendiri saat pembayaran masuk."`
+- `tmp/evidence/M13/screenshots/walk-in-pay-paid-360.png` — 360 px paid state: `"Pembayaran Lunas"`, `"Cetak struk"`, and `"Transaksi baru"` pills.
+- `tmp/evidence/M13/screenshots/cetak-struk-360.png` — 58 mm thermal receipt unchanged after Stop 11 (from `stop10-verify`).
