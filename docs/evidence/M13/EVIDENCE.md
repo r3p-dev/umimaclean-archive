@@ -1187,3 +1187,99 @@ Older captures of this stop (`lacak-salah-*`, `lacak-salah-b-*`, `nav-*` without
 - A crafted request with an invalid number counts against order 0's limiter, shared by everyone sending invalid numbers; the form itself only sends digits.
 - The QR is drawn after the page loads; printing before that shows an empty square.
 - On the development server the short address shows `localhost:3334/lacak`; production shows the host of `APP_URL`.
+
+## Stop 8: staff shell, Beranda, Riwayat, Profil
+
+Date: 2026-12-22. Decision: D153. Requirements: STAFF-1, STAFF-6 (Beranda band, read only), STAFF-7 and STAFF-16 (map app moved to Profil, owner-authorized PRD edit), ACC-6; owner request: demo orders tidied.
+
+Boards opened in Chromium at 360 and 1440 px (scratch render of `StaffApp.dc.html` and `AkunPanel.dc.html`, nothing copied into the repo): Beranda, the open menu sheet, Riwayat, Antar, Profil, Profil → Aplikasi peta.
+
+| Criterion (req ID) | Status | Command | Excerpt (≤20 lines) |
+| --- | --- | --- | --- |
+| Seeder on a fresh database, twice: Rina has one order per status with consistent events, items, bill, payment, photos and trip holders; Dimas and the deactivated account have none; the walk-in customer has one completed cash order; the banner names all four (owner request) | PASS | `node scripts/evidence_run.ts M13 stop8-seed-idempotent -- sh tmp/seedcheck.sh` (throwaway database `umimaclean_seedcheck` and upload folder, both removed at the end; script deleted) | see below |
+| History, profile and trip-service specs (STAFF-16, ACC-6, STAFF-6) | PASS | `node scripts/evidence_run.ts M13 stop8-touched-specs -- sh -c 'node ace test functional --files staff_accounts_and_history.spec.ts --files profile.spec.ts && node ace test unit --files trip_service.spec.ts && node ace test browser --files …'` | `Tests  13 passed (13)`, `Tests  7 passed (7)` |
+| Map app chosen in Profil and saved on the device; menu sheet opens, traps focus and navigates; staff home, queues and trips (STAFF-7, STAFF-16, D130) | PASS | same run, browser part (`m10b_stop1_flow`, `staff_trips_flow`, `keyboard_pass`) | `Tests  9 passed, 1 failed (10)`: the failure was `account_security_flow`, below |
+| Staff change password and phone from the new account panel (ACC-4, ACC-5, D151) | PASS | `node scripts/evidence_run.ts M13 stop8-account-security-2 -- node ace test browser --files account_security_flow.spec.ts` (two earlier runs failed on the test's old "Ubah" link and phone format, fixed in the test) | `Tests  3 passed (3)` |
+| Before and after screenshots at 360 and 1440 | PASS | `CAPTURE_STAGE=before\|after EVIDENCE_MILESTONE=M13 node scripts/evidence_run.ts M13 stop8-before\|stop8-after -- node ace test browser --files tmp_stop8_capture.spec.ts` (temporary spec, deleted) | `Tests  2 passed (2)`, `Tests  3 passed (3)` |
+| Axe on every page at 360 and 1440 (NFR-2) | PASS | `node scripts/evidence_run.ts M13 stop8-final-2 -- sh -c 'node ace test browser --files every_page_axe.spec.ts && …'` (the first run, `stop8-final`, timed out the 60 s "staff pages" test; alone it took about 54 s, 2.5–4.6 s a page, and passed; the rerun passed) | `Tests  5 passed (5)` |
+| Full check and knip | lint, typecheck, knip PASS; test 530 of 533, the 3 failures fixed or passed on rerun | `stop8-final-3` (`m10b_stop1_flow` + `npm run check`), then `node scripts/evidence_run.ts M13 stop8-rerun-failed -- node ace test browser --files account_ui_flow.spec.ts --files staff_journey.spec.ts` and `node scripts/evidence_run.ts M13 stop8-typecheck-knip -- sh -c 'npm run typecheck && npm run knip'` | see below |
+
+`stop8-final-3`: `ok   lint (48s)`, `ok   typecheck (17s)`, `Tests  530 passed, 3 failed (533)`. Two failures were `account_ui_flow` expecting the staff "Akun" card and the staff Beranda `StatCard`, both replaced by this stop: the test now finds staff sign-out in the account panel like customers and checks the stat card on the owner summary only. The third was axe reading a flash toast mid-fade on `/staf/transaksi/:id/bayar` in `staff_journey` (`color-contrast: div[data-title=""]`, Sonner's toast title); it passed on rerun. `stop8-rerun-failed`: `Tests  4 passed (4)`. `stop8-typecheck-knip`: `exit 0`, knip only printed its two configuration hints. An earlier `stop8-final-2` check stopped at typecheck on `window` in the new map-app assertion (the test tsconfig has no DOM types), fixed by passing the script as a string.
+
+`stop8-seed-idempotent`:
+
+```text
+== seed run 2
+❯ completed database/seeders/main/index_seeder
+ Rina Wulandari |  1 | online  | awaiting_pickup      | delivery |      |  1 |    0 |    0 |           | 
+ Rina Wulandari |  2 | online  | courier_en_route     | delivery |    2 |  2 |    0 |    0 |           | 
+ Rina Wulandari |  3 | online  | picked_up            | delivery |      |  3 |    0 |    0 |           | pickup
+ Rina Wulandari |  5 | online  | awaiting_payment     | delivery |      |  5 |    2 |    1 |           | pickup
+ Rina Wulandari |  6 | online  | in_cleaning          | delivery |      |  6 |    3 |    1 | qris:paid | pickup
+ Rina Wulandari |  8 | online  | in_delivery          | delivery |    2 |  8 |    2 |    1 | qris:paid | pickup,washing
+ Rina Wulandari | 10 | online  | completed            | delivery |      |  9 |    1 |    1 | qris:paid | pickup,washing,delivery
+ Rina Wulandari | 11 | online  | cancelled            | delivery |      |  2 |    0 |    0 |           | 
+ Tamu Walk-in   | 12 | walk_in | completed            | store    |      |  5 |    3 |    1 | cash:paid | intake,washing
+(12 rows)
+ Rina Wulandari | customer | t         |     11 |         3
+ Dimas Prasetyo | customer | t         |      0 |         0
+ Eko Wahyudi    | staff    | f         |      0 |         0
+ Tamu Walk-in   | customer | f         |      1 |         0
+```
+
+Columns: customer, order, source, status, return method, trip holder, events, inspected items, bills, payments, photos. The first run printed the banner with all seven accounts (`Pelanggan (semua status)`, `Pelanggan baru`, `Akun Nonaktif`, `Walk-in … (belum daftar)` among them); the second printed only the completion line and added no rows. After `migration:run` on the fresh database the generated `database/schema.ts` differed only in formatting; `prettier --write` restored it and `git status` showed no change to it.
+
+### Screens (Stop 8)
+
+All in `tmp/evidence/M13/screenshots/`, prefix `m13-stop8-`. Data: one late pickup (Rina), one delivery on its way held by Staf 2, one pickup finished by Staf 1; the test clock's date (Rabu, 10 Maret).
+
+- `before-beranda-1440.png`: old light sidebar with "Walk-in", top bar "Beranda / Operasional", "Selamat bertugas, Siti", bordered count cards, white "Tugas Berikutnya" card, "Sedang Berjalan (Tim)" card.
+- `before-beranda-360.png`: old top bar, stacked bordered count cards, "Tugas Berikutnya" card, "Antar Aktif" card. `before-menu-sheet-360.png`: old sheet with the title "Menu Staf", close button, "Walk-in" and the Google Maps / Waze switch.
+- `before-riwayat-360.png`, `before-riwayat-1440.png`: cards per day with number, status and source badges, lock note.
+- `before-profil-360.png`, `before-profil-1440.png`, `before-profil-ubah-*.png`: identity card with "Ubah", Akun card; Ubah profil page with the Kata sandi link row.
+- `before-profil-peta-*.png`: the same as `before-profil-*` (the old page ignored `?bagian=peta`). `before-admin-profil-360.png`: owner Profil with identity card and Akun card.
+- `after-beranda-1440.png`: dark sidebar (white logo, "APLIKASI STAF", pill items, active Beranda, initials + name, Keluar), date line, "Halo, Siti", three count tiles with tinted round icons, blue band "Jemput di Rina Wulandari · Terlambat dari jadwal · Coblong · 21 mnt" with "Buka antrean jemput", "Sedang berjalan" row "Antar ke Dimas Prasetyo UMC-00002 · Dipegang Ahmad Fauzi · berangkat 10.00", chip, Buka.
+- `after-beranda-360.png`: white top bar (logo, "Beranda"), tiles in three columns, band button under its text, docked "Menu · Beranda ⌃" bar.
+- `after-menu-sheet-360.png`: sheet with the seven items (Beranda active in the light blue pill), divider, red Keluar; no map-app switch.
+- `after-riwayat-1440.png`, `after-riwayat-360.png`: "Riwayat kerja", "Pekerjaanmu 7 hari terakhir", one white list with "Jemput Rina Wulandari UMC-00003 · Hari ini 10.00" and its status chip.
+- `after-profil-1440.png`, `after-profil-360.png`: account panel "SR · Siti Rahmawati · Staf · 0813-1234-5678", items Data diri, Kata sandi, Aplikasi peta (Google Maps), Keluar; Data diri form beside it on desktop.
+- `after-profil-ubah-*.png`: Data diri section with the panel on desktop, back link "Profil" on the phone; no separate Kata sandi row.
+- `after-profil-peta-1440.png`, `after-profil-peta-360.png`: Aplikasi peta with the hint line and the two radio pills, Google Maps chosen.
+- `after-admin-profil-360.png`: `/admin/profil` unchanged and working (owner redesign comes later).
+- `after-customer-profil-360.png`: customer `/profil` unchanged ("0821-1122-3344 · sejak Mar 2027"), checked because `account_layout.tsx` and `order_status_badge.tsx` are shared.
+
+### How it works
+
+- **Map app:** Profil → Aplikasi peta → `/staf/profil?bagian=peta` (`ProfileController.show`, unchanged) → `pages/staff/profile.tsx` reads `bagian` and shows `MapApp`; a radio press calls `setPreferredNavApp`, which writes `localStorage` and fires the change event, so the panel's item description updates at once. The active trip reads the same value (`usePreferredNavApp`).
+- **Beranda band:** `GET /staf` → `TripsController.home` → `TripService.getStaffHomeSummary` (counts, active trips with addresses and events) → for a waiting queue `TripService.cachedFirstStop` reads the in-memory plan of `GET /staf/jemput` or `/staf/antar` (5 minutes), checks with one `Order.find` that the order is still waiting → `nextStop` prop. Without a fresh plan the band shows the count.
+- **Riwayat:** `GET /staf/riwayat` → `OrderService.listStaffHistory` (own events of 7 days, now with the order's customer and items) → the page names each row from the event status.
+
+### Code tour
+
+- `database/seeders/order_seeder.ts`: the eleven paths for Rina and the walk-in path, then `#seedOrder` writes order, addresses, items, bill, payment, photo files and events.
+- `inertia/components/organisms/staff_navigation.tsx`: dark `StaffSidebar` and the restyled `StaffMenuSheet`.
+- `inertia/components/organisms/staff_top_bar.tsx`: the phone top bar, and the interim `StaffPageTitle`.
+- `inertia/components/templates/staff_layout.tsx`: sidebar, top bar, page, sheet.
+- `inertia/components/organisms/queue_row.tsx`: the shared list row and `QUEUE_LIST`.
+- `inertia/lib/navigation/staff_links.ts`: "Transaksi baru", `staffAccountItems`, `staffProfileLink`.
+- `inertia/pages/staff/profile*.tsx`: the four profile pages on `AccountLayout`; `MapApp` in `profile.tsx`.
+- `app/services/trip_service.ts` (`cachedFirstStop`, preloads), `app/controllers/trips_controller.ts` (`home`, `activeSummary`), `inertia/pages/staff/dashboard.tsx`.
+- `app/services/order_service.ts` (`listStaffHistory`), `inertia/pages/staff/history.tsx`.
+
+### Remaining differences vs design files
+
+- Band button reads "Buka antrean jemput" (or "Buka tugas", "Buka proses") and opens the page instead of the board's "Mulai jemput": starting a trip from Beranda would be new behavior. The band has no distance ("1,4 km"): the cached plan stores travel time only.
+- "Sedang berjalan" keeps "Buka" on every trip row (the board shows none on another staff member's trip) so the existing link to the active trip stays; the workshop row ("Cuci 3 barang · menunggu foto bukti") is left out (owner decision).
+- Sidebar "Keluar": the board's light red has no token on the dark block; the icon is red and the word uses the sidebar color.
+- Menu sheet has no visible close button, as the board; Escape and the overlay close it.
+- Riwayat shows the status chip of the step (for example "Barang Kami Terima") instead of the board's short outcome words, except "Dilewati"; the note of an event follows the time in the meta line. The old read-only lock note is gone (not on the board).
+- Phone Profil sub-sections show only the section with a back link (D150) where the board keeps the panel above it.
+- Profile pages use the customer page width and padding of `AccountLayout`, so their left edge sits 20 px left of Beranda and Riwayat on desktop.
+- Type sizes follow the scale: 15 px text as `text-base`, 22 px band title as `text-2xl`, 28/40 px h1 as `text-3xl lg:text-5xl` like the customer pages.
+
+### Known limitations (Stop 8)
+
+- Jemput, Antar, the active trip, Proses, Pemeriksaan, Pencucian, Transaksi baru and Bayar show their title with the interim `StaffPageTitle` until Stops 9–11; the active trip still has its own Google Maps / Waze switch until Stop 9.
+- The band's details appear only after the staff member opened the queue in the last 5 minutes (the plan cache); otherwise it shows the count.
+- Riwayat tells a departure from an arrival by the event note (an arrival has one).
+- The development database keeps its old orders until `node ace migration:fresh --seed`; old upload files are not removed by that command.

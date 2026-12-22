@@ -27,7 +27,7 @@ Requirement IDs refer to `docs/PRD/`. In M0 the implementer adds **acceptance cr
 | M10b | 0.10.0 | Owner area: customers, reports, staff accounts | done | v0.10.0 | 18 |
 | M11 | 0.11.0 | Live updates and jobs | done | v0.11.0 | 10 |
 | M12 | 1.0.0 | Hardening and release | done | v1.0.0 | 20 |
-| M13 | 1.1.0 | Redesign from the approved designs | in progress | Stops 1–6 fix1 | – |
+| M13 | 1.1.0 | Redesign from the approved designs | in progress | Stops 1–7 | – |
 
 Hours are the implementer's estimate for building, testing and writing the evidence of each milestone; review time is not included. Total M1a–M12: 260 hours.
 
@@ -78,7 +78,14 @@ Customer part in three stops (stop and wait for confirmation after each; the ord
 - **Stop 6 fix1:** one page width, `…/profil/kata-sandi` for every role, legal pages in the user's own layout, separate upload folder for tests (D151).
 - **Stop 7 (Lacak pesanan for walk-in customers, `GUEST-14`, `GUEST-9`, `STAFF-11`):** `/lacak` form (order number + 4 digits) on the auth layout, the QR page restyled, entry links in the landing header, footer and sign-in page, QR and short address on the counter receipt, sitemap fix (D152).
 
-**Handoff** (2026-12-21): M13 guest part (Stops 1–3 and fixes) and customer part (Stops 4–6: D148, D149, D150) accepted by the owner. Stop 6 fix1 (D151) confirmed by the owner. Stop 7 (2026-12-21: `/lacak` for walk-in customers, QR on the counter receipt, sitemap fix; D152) is done and waits for confirmation; evidence in `docs/evidence/M13/EVIDENCE.md`, section Stop 7. The 1.1.0 CHANGELOG entry must list the sitemap correction (`/login`, `/signup` → `/masuk`, `/daftar`) as a fix, not a feature. The updated design boards (`AkunPanel.dc.html`, `CustProfil.dc.html`) were not in the design folder yet: compare them when they arrive. Next: the staff and owner stops, in later prompts (`account_layout.tsx` is ready for staff but not used there; version bump 1.1.0 at the final stop). Open owner items from v1.0.0 remain (Belibayar IP whitelist + sandbox check, PostGIS 3.7 upgrade of the dev server, first go-live run).
+Staff part in four stops (stop and wait for confirmation after each; look only, except the owner-authorized changes named here; data gaps are proposed in each stop plan, read-only props from existing queries only, no new routing call, table or migration):
+
+- **Stop 8 (staff shell, Beranda, Riwayat, Profil):** dark sidebar and phone top bar plus restyled bottom menu sheet in `staff_layout.tsx`, `staff_navigation.tsx`, `staff_top_bar.tsx`; `pages/staff/dashboard.tsx` (count cards, blue "Tugas berikutnya" band, "Sedang berjalan" rows); `pages/staff/history.tsx`; `/staf/profil` on `account_layout.tsx` with Data diri, Kata sandi and **Aplikasi peta** (owner-authorized: the map-app choice moves from the menu sheet to Profil; PRD `staff.md` STAFF-7 and the menu sheet text updated).
+- **Stop 9 (Jemput, Antar and the active trip, `STAFF-3`…`STAFF-7`):** `pages/staff/trips/queue.tsx` (blocks as muted headings, stops as list rows) and `pages/staff/trips/active.tsx` (map frame, navigation button, recipient card, finish and skip sheets); every STAFF-3/STAFF-6 rule unchanged.
+- **Stop 10 (Workshop, `STAFF-8`…`STAFF-10`):** `pages/staff/process/queue.tsx` (filter pills with counts), `inspection.tsx` (item cards, fixed total bar; owner-authorized bag size + material pills that pick the "Tas <size> · <material>" main service, size saved in the existing `size` column), `washing.tsx`; label still prints at 58 mm.
+- **Stop 11 (Transaksi baru and Bayar di kasir, `STAFF-12`…`STAFF-15`, `PAY-5`):** `pages/staff/walk_in.tsx` and `pages/staff/walk_in_pay.tsx` restyled; receipt and label checked once.
+
+**Handoff** (2026-12-22): M13 guest part (Stops 1–3 and fixes), customer part (Stops 4–6: D148, D149, D150), Stop 6 fix1 (D151) and Stop 7 (`/lacak`, receipt QR, sitemap fix; D152) are confirmed by the owner. Stop 8 (2026-12-22: staff shell, Beranda, Riwayat, Profil with Aplikasi peta; demo orders tidied, one per status; D153) is done and waits for confirmation; evidence in `docs/evidence/M13/EVIDENCE.md`, section Stop 8. Pages of Stops 9–11 still show their title with the interim `StaffPageTitle`; remove it as each page gets its own heading, and give the active trip the "Mau pakai Waze? Ganti di Profil → Aplikasi peta." line (PRD STAFF-7, already updated) in Stop 9, where its own map-app toggle goes. The 1.1.0 CHANGELOG entry must list the sitemap correction (`/login`, `/signup` → `/masuk`, `/daftar`) as a fix, not a feature. Next: Stop 9 (Jemput, Antar and the active trip), then the owner stops in a later prompt (version bump 1.1.0 at the final stop). Open owner items from v1.0.0 remain (Belibayar IP whitelist + sandbox check, PostGIS 3.7 upgrade of the dev server, first go-live run).
 
 M12 history:
 
@@ -87,7 +94,7 @@ M12 history:
 - Done, stop 2 (2026-12-12): enforced CSP with nonce (D140, Cloudflare zone settings in `docs/SETUP.md` §5); one browser journey per role in `tests/browser/journeys/`; axe on every page at 360/1440 px; keyboard pass; browser tests fail on CSP violations and React hydration errors; OSRM faked in tests; suite no longer hangs (Transmit streams closed, 60 s per browser test); queries in turn (D141); `Note` as `<div>`. Reviewed and committed by the owner.
 - Done, stop 3 (2026-12-12): liveness and readiness probes before the session middleware (D143); production `Containerfile` on Node 24.24.0 by digest (D142); one Quadlet pod in `deploy/` with app, PostgreSQL 18.7 + PostGIS 3.7, OSRM and `cloudflared` on loopback, job timers by `podman exec` (D144); production seed of the owner and reference data only, once (D145); `docs/SETUP.md` §5 (zero to running, secrets, checks, backup and restore, updates, PostGIS upgrade, teardown); PostGIS `18-3.7` in `compose.yaml` (D3); `scripts/belibayar_sandbox_check.ts`; CHANGELOG and version `1.0.0`. Production steps ran in a throwaway pod; the live Belibayar sandbox check is NOT RUN (this machine's IP is not whitelisted).
 - After 1.0.0: schema changes are new migration files; the `create_*` migrations stay as they are.
-- Next decision number: D153.
+- Next decision number: D154.
 
 ## M0: Spikes and plan
 
