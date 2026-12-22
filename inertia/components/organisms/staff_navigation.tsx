@@ -1,20 +1,20 @@
-import { useState, type ComponentType, type SVGProps } from 'react'
+import type { ComponentType, SVGProps } from 'react'
 import { usePage } from '@inertiajs/react'
 import {
   IconArrowDownLeft,
   IconArrowUpRight,
-  IconChevronUp,
   IconCirclePlus,
   IconHistory,
   IconHome,
   IconUser,
   IconWashMachine,
+  IconX,
 } from '@tabler/icons-react'
 import { cn } from 'cn'
 import Logo from '~/components/atoms/logo'
 import LogoutButton from '~/components/molecules/logout_button'
 import NavigationItem from '~/components/molecules/navigation_item'
-import { Sheet, SheetTitle } from '~/components/ui/sheet'
+import { Sheet, SheetClose, SheetTitle } from '~/components/ui/sheet'
 import { STAFF_NAVIGATION, type StaffSection } from '~/lib/navigation/staff_links'
 
 const ICONS: Record<StaffSection, ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -76,66 +76,78 @@ export function StaffSidebar({ active }: { active?: StaffSection }) {
   )
 }
 
-// Phones: a bar docked at the bottom opens the whole menu in a sheet, which closes on a choice (D130).
-export function StaffMenuSheet({ active }: { active?: StaffSection }) {
-  const [isOpen, setIsOpen] = useState(false)
-  const currentItem = STAFF_NAVIGATION.find((item) => item.key === active)
+// Phones: the right-side menu sheet opened from StaffTopBar; closes on a choice (D156).
+export function StaffMenuSheet({
+  active,
+  isOpen,
+  onOpenChange,
+}: {
+  active?: StaffSection
+  isOpen: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { user } = usePage().props
 
   return (
-    <>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
-        <button
-          type="button"
-          aria-expanded={isOpen}
-          aria-controls="staff-menu-sheet"
-          onClick={() => setIsOpen(true)}
-          className="flex w-full cursor-pointer flex-col items-center gap-1.5 px-5 pt-2 pb-3.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    <Sheet
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      side="right"
+      showCloseButton={false}
+      className="h-full w-4/5 max-w-75 gap-0 rounded-l-3xl border-0 bg-card p-0 shadow-lg sm:max-w-75"
+    >
+      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+        <SheetTitle className="text-lg font-bold tracking-tight">Menu</SheetTitle>
+        <SheetClose
+          variant="ghost"
+          size="icon"
+          className="size-11 rounded-full bg-background text-foreground hover:bg-muted"
         >
-          <span aria-hidden="true" className="h-1 w-10 rounded-full bg-foreground/15" />
-          <span className="flex w-full items-center justify-between text-base">
-            <span className="font-bold">Menu</span>
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              {currentItem?.label}
-              <IconChevronUp aria-hidden="true" className="size-4.5" />
-            </span>
-          </span>
-        </button>
+          <IconX aria-hidden="true" className="size-5" />
+          <span className="sr-only">Tutup menu</span>
+        </SheetClose>
       </div>
 
-      <Sheet
-        isOpen={isOpen}
-        onOpenChange={setIsOpen}
-        side="bottom"
-        showCloseButton={false}
-        className="gap-1 border-0 bg-card px-4 pt-0.5 pb-5 shadow-none"
+      <nav
+        id="staff-menu-sheet"
+        aria-label="Navigasi staf"
+        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-1"
       >
-        <SheetTitle className="sr-only">Menu staf</SheetTitle>
-        <nav id="staff-menu-sheet" aria-label="Navigasi staf" className="flex flex-col gap-1">
-          {STAFF_NAVIGATION.map((item) => {
-            const isActive = item.key === active
-            const ItemIcon = ICONS[item.key]
-            return (
-              <div key={item.key} onClick={() => setIsOpen(false)}>
-                <NavigationItem
-                  item={item}
-                  isActive={isActive}
-                  className={cn(
-                    'flex min-h-12 items-center gap-3 rounded-full px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                    isActive
-                      ? 'bg-accent font-semibold text-accent-foreground'
-                      : 'font-medium hover:bg-muted'
-                  )}
-                >
-                  <ItemIcon aria-hidden="true" className="size-5 shrink-0" />
-                  {item.label}
-                </NavigationItem>
-              </div>
-            )
-          })}
-        </nav>
-        <div aria-hidden="true" className="my-1.5 h-px bg-border" />
+        {STAFF_NAVIGATION.map((item) => {
+          const isActive = item.key === active
+          const ItemIcon = ICONS[item.key]
+          return (
+            <div key={item.key} onClick={() => onOpenChange(false)}>
+              <NavigationItem
+                item={item}
+                isActive={isActive}
+                className={cn(
+                  'flex min-h-12 items-center gap-3 rounded-full px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  isActive
+                    ? 'bg-accent font-semibold text-primary'
+                    : 'font-medium text-foreground hover:bg-muted'
+                )}
+              >
+                <ItemIcon aria-hidden="true" className="size-5 shrink-0" />
+                {item.label}
+              </NavigationItem>
+            </div>
+          )
+        })}
+      </nav>
+
+      <div className="mt-auto flex flex-col gap-2.5 border-t border-border px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <span className="flex items-center gap-2.5 px-2.5 text-sm">
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-primary"
+          >
+            {user?.initials}
+          </span>
+          <span className="min-w-0 truncate font-medium text-foreground">{user?.fullName}</span>
+        </span>
         <LogoutButton className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-base font-medium text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-3 focus-visible:ring-ring/50" />
-      </Sheet>
-    </>
+      </div>
+    </Sheet>
   )
 }

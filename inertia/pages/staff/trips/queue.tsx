@@ -153,7 +153,7 @@ export default function StaffTripQueue({
   return (
     <>
       <Head title={title} />
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4.5 px-4 py-5 pb-24 md:px-10 md:py-9 md:pb-12">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4.5 px-4 py-5 md:px-10 md:py-9">
         <LiveConnectionNotice isDisconnected={live.isDisconnected} />
 
         <header className="flex flex-wrap items-end justify-between gap-3">
