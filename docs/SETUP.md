@@ -328,6 +328,8 @@ DB_USER=umimaclean
 DB_PASSWORD=<openssl rand -hex 24>
 DB_DATABASE=umimaclean
 ADMIN_PHONE=<the owner's WhatsApp number>
+# Set only for the first production seed (8–32 chars); remove after the owner changes the password.
+ADMIN_INITIAL_PASSWORD=<initial secret password for the first seed>
 WHATSAPP_ENABLED=false
 TURNSTILE_SITE_KEY=<from the Cloudflare dashboard>
 TURNSTILE_SECRET_KEY=<from the Cloudflare dashboard>
@@ -370,7 +372,7 @@ podman exec umimaclean-app node ace migration:run --force
 podman exec umimaclean-app node ace db:seed
 ```
 
-The seed (D145) creates the owner account from `ADMIN_PHONE` and prints its one-time password once (`Akun pemilik: … / <password>`). Run it **interactively in a terminal**, as above, never from a systemd unit or a script whose output goes to journald (the password would stay in the log). Copy the password, sign in at `/staf/masuk`, change it right away via **Profil**, and add the staff in the settings. It also loads the store settings, pickup slots, price list and service areas, and never demo data. Running it again does nothing.
+The seed (D145, updated by D160) creates the owner account from `ADMIN_PHONE` and `ADMIN_INITIAL_PASSWORD` (8–32 characters) and prints **no password** (`Akun pemilik dibuat: <phone> -> /staf/masuk (ganti kata sandi setelah masuk)`), so it can run safely as a non-interactive job whose output is stored. If no owner exists yet and `ADMIN_INITIAL_PASSWORD` is missing or invalid, the seed fails without echoing the value. After the first seed, sign in at `/staf/masuk`, change the password right away via **Profil**, **remove `ADMIN_INITIAL_PASSWORD`**, and add the staff in the settings. The seed also loads the store settings, pickup slots, price list and service areas, and never demo data. Running it again when the owner already exists is a no-op (even if `ADMIN_INITIAL_PASSWORD` is missing or set to a different value).
 
 Load the place-search data (ARCHITECTURE D89) as the app's role, from `~/umimaclean/osm/`:
 
