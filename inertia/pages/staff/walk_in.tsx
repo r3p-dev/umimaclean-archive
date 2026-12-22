@@ -7,22 +7,19 @@ import {
   IconPlus,
   IconSearch,
   IconTrash,
-  IconUserCheck,
 } from '@tabler/icons-react'
+import { cn } from 'cn'
 import type { Data } from '@generated/data'
 import { urlFor } from '~/client'
 import PhoneInput from '~/components/molecules/phone_input'
 import PlaceSearch from '~/components/molecules/place_search'
 import PinPicker from '~/components/organisms/pin_picker'
 import StaffLayout from '~/components/templates/staff_layout'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
-import { Textarea } from '~/components/ui/textarea'
-import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle_group'
 import type { MapPoint } from '~/lib/map/area_map'
+import { STAGE_TONES } from '~/lib/order_status'
 
 const DRAFT_STORAGE_KEY = 'umima_walk_in_draft_v1'
 const MAX_INTAKE_PHOTOS = 3
@@ -140,11 +137,11 @@ function ItemStepper({
   onChange: (next: number) => void
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
-      <label htmlFor={id} className="text-sm font-medium">
+    <div className="flex items-center justify-between gap-3">
+      <label htmlFor={id} className="text-base font-medium">
         {label}
       </label>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <Button
           type="button"
           variant="outline"
@@ -152,9 +149,9 @@ function ItemStepper({
           aria-label={`Kurangi ${label}`}
           isDisabled={value <= 0}
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="size-11"
+          className="size-11 rounded-full"
         >
-          <IconMinus className="size-4" />
+          <IconMinus className="size-4.5" />
         </Button>
         <Input
           id={id}
@@ -166,18 +163,18 @@ function ItemStepper({
             const parsed = Number.parseInt(e.target.value, 10)
             onChange(Number.isNaN(parsed) ? 0 : Math.min(20, Math.max(0, parsed)))
           }}
-          className="w-20 text-center font-mono"
+          className="h-11 w-14 border-0 bg-transparent px-1 text-center text-lg font-bold tabular-nums shadow-none focus-visible:ring-3"
         />
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={`Tambah ${label}`}
           isDisabled={value >= 20}
           onClick={() => onChange(Math.min(20, value + 1))}
-          className="size-11"
+          className="size-11 rounded-full bg-accent text-accent-foreground hover:bg-accent/80"
         >
-          <IconPlus className="size-4" />
+          <IconPlus className="size-4.5" />
         </Button>
       </div>
     </div>
@@ -338,29 +335,50 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
   const primaryAddress = lookup?.found ? lookup.primaryAddress : null
   const showTypedAddress =
     returnMethod === 'delivery' && (!primaryAddress || deliveryAddressMode === 'typed')
+  const returnPill =
+    returnMethod === 'store'
+      ? 'store'
+      : primaryAddress && deliveryAddressMode === 'primary'
+        ? 'primary'
+        : 'typed'
+
+  const returnNote =
+    returnPill === 'store'
+      ? 'Pelanggan mengambil sendiri setelah selesai dicuci.'
+      : returnPill === 'primary' && primaryAddress
+        ? `${primaryAddress.addressText} · Kec. ${primaryAddress.kecamatan}, ${primaryAddress.city}.`
+        : 'Ketik alamat dan geser pin di peta. Harus di dalam area layanan.'
 
   return (
     <StaffLayout active="transaksi">
-      <Head title="Transaksi Walk-in" />
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Transaksi Walk-in</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Catat barang pelanggan di toko, ambil 1–3 foto penerimaan, lalu lanjut ke pemeriksaan.
-            </p>
+      <Head title="Transaksi baru" />
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4.5 px-4 py-5 pb-28 md:px-10 md:py-9 md:pb-12">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h1 className="text-3xl leading-tight font-bold tracking-tight lg:text-4xl">
+              Transaksi baru
+            </h1>
+            <p className="text-sm text-muted-foreground">Pelanggan datang langsung ke toko</p>
           </div>
-          <Button type="button" variant="outline" onClick={resetDraft} className="min-h-11">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={resetDraft}
+            className="min-h-10 rounded-full px-4"
+          >
             Bersihkan formulir
           </Button>
-        </div>
+        </header>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Data Pelanggan</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+        <form
+          id="walk-in-form"
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-3.5 md:basis-3/5">
+            <section className="flex flex-col gap-3.5 rounded-3xl bg-card p-5">
+              <h2 className="text-lg font-bold tracking-tight">Pelanggan</h2>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <div className="flex-1">
                   <PhoneInput
@@ -381,10 +399,10 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
                 </div>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                   isDisabled={isLookingUp || phone.replace(/\D/g, '').length < 8}
                   onClick={() => void lookupCustomer(phone)}
-                  className="min-h-11 shrink-0"
+                  className="min-h-12 shrink-0 gap-2 rounded-full px-5"
                 >
                   <IconSearch className="size-4" />
                   {isLookingUp ? 'Mencari…' : 'Cari pelanggan'}
@@ -392,18 +410,19 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
               </div>
 
               {lookup?.found && (
-                <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
-                  <Badge variant="secondary" className="gap-1">
-                    <IconUserCheck className="size-3.5" />
-                    Akun ditemukan
-                  </Badge>
-                  <span className="font-medium">{lookup.name}</span>
-                  {lookup.primaryAddress && (
-                    <span className="text-muted-foreground">
-                      · Alamat utama: {lookup.primaryAddress.label} (Kec.{' '}
-                      {lookup.primaryAddress.kecamatan})
-                    </span>
+                <div
+                  className={cn(
+                    'flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-sm',
+                    STAGE_TONES.selesai
                   )}
+                >
+                  <IconCheck aria-hidden="true" className="mt-0.5 size-4.5 shrink-0" />
+                  <span>
+                    Akun ditemukan: <strong className="font-semibold">{lookup.name}</strong>.
+                    {lookup.primaryAddress
+                      ? ' Alamat utama dipakai jika diantar.'
+                      : ' Belum ada alamat utama.'}
+                  </span>
                 </div>
               )}
 
@@ -420,23 +439,17 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
                   aria-invalid={errors.name ? true : undefined}
                   aria-describedby={errors.name ? 'name-error' : undefined}
                   required={!lookup?.found}
+                  className="min-h-12"
                 />
                 {lookup?.found && (
                   <FieldDescription>Diambil otomatis dari akun pelanggan.</FieldDescription>
                 )}
                 {errors.name && <FieldError id="name-error">{errors.name}</FieldError>}
               </Field>
-            </CardContent>
-          </Card>
+            </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                Jumlah Barang{' '}
-                <span className="font-normal text-muted-foreground">({totalItems} item)</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
+            <section className="flex flex-col gap-3.5 rounded-3xl bg-card p-5">
+              <h2 className="text-lg font-bold tracking-tight">Barang</h2>
               <ItemStepper
                 id="shoeCount"
                 label="Sepatu"
@@ -456,72 +469,62 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
                 onChange={(v) => patchDraft({ helmetCount: v })}
               />
               {errors.shoeCount && <FieldError>{errors.shoeCount}</FieldError>}
-            </CardContent>
-          </Card>
+            </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Pengembalian</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <ToggleGroup
-                aria-label="Metode pengembalian"
-                variant="outline"
-                selectionMode="single"
-                disallowEmptySelection
-                selectedKeys={[returnMethod]}
-                onSelectionChange={(keys) => {
-                  const next = String([...keys][0])
-                  if (next === 'store' || next === 'delivery') patchDraft({ returnMethod: next })
-                }}
-                className="w-full"
-              >
-                <ToggleGroupItem id="store" className="min-h-11 flex-1">
-                  Ambil di toko
-                </ToggleGroupItem>
-                <ToggleGroupItem id="delivery" className="min-h-11 flex-1">
-                  Antar ke alamat
-                </ToggleGroupItem>
-              </ToggleGroup>
-
-              {returnMethod === 'delivery' && primaryAddress && (
-                <div className="flex flex-col gap-2">
-                  <span className="text-sm font-medium">Pilih alamat antar</span>
-                  <ToggleGroup
-                    aria-label="Sumber alamat antar"
-                    variant="outline"
-                    selectionMode="single"
-                    disallowEmptySelection
-                    selectedKeys={[deliveryAddressMode]}
-                    onSelectionChange={(keys) => {
-                      const next = String([...keys][0])
-                      if (next === 'primary' || next === 'typed') {
-                        patchDraft({ deliveryAddressMode: next })
-                      }
-                    }}
-                    className="w-full"
-                  >
-                    <ToggleGroupItem id="primary" className="min-h-11 flex-1">
-                      Alamat utama ({primaryAddress.label})
-                    </ToggleGroupItem>
-                    <ToggleGroupItem id="typed" className="min-h-11 flex-1">
-                      Alamat baru
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                  {deliveryAddressMode === 'primary' && (
-                    <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-                      <p className="font-medium">{primaryAddress.addressText}</p>
-                      <p className="text-muted-foreground">
-                        Kec. {primaryAddress.kecamatan}, {primaryAddress.city}
-                      </p>
-                    </div>
+            <section className="flex flex-col gap-3.5 rounded-3xl bg-card p-5">
+              <h2 className="text-lg font-bold tracking-tight">Pengembalian</h2>
+              <div role="group" aria-label="Cara pengembalian" className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={returnPill === 'store'}
+                  onClick={() => patchDraft({ returnMethod: 'store' })}
+                  className={cn(
+                    'min-h-10 cursor-pointer rounded-full border px-3.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    returnPill === 'store'
+                      ? 'border-primary bg-accent font-semibold text-primary'
+                      : 'border-border bg-card font-medium text-foreground hover:bg-muted'
                   )}
-                  {errors.deliveryAddressId && <FieldError>{errors.deliveryAddressId}</FieldError>}
-                </div>
-              )}
+                >
+                  Ambil di toko
+                </button>
+                {primaryAddress && (
+                  <button
+                    type="button"
+                    aria-pressed={returnPill === 'primary'}
+                    onClick={() =>
+                      patchDraft({ returnMethod: 'delivery', deliveryAddressMode: 'primary' })
+                    }
+                    className={cn(
+                      'min-h-10 cursor-pointer rounded-full border px-3.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                      returnPill === 'primary'
+                        ? 'border-primary bg-accent font-semibold text-primary'
+                        : 'border-border bg-card font-medium text-foreground hover:bg-muted'
+                    )}
+                  >
+                    Antar ke alamat utama
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={returnPill === 'typed'}
+                  onClick={() =>
+                    patchDraft({ returnMethod: 'delivery', deliveryAddressMode: 'typed' })
+                  }
+                  className={cn(
+                    'min-h-10 cursor-pointer rounded-full border px-3.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    returnPill === 'typed'
+                      ? 'border-primary bg-accent font-semibold text-primary'
+                      : 'border-border bg-card font-medium text-foreground hover:bg-muted'
+                  )}
+                >
+                  {primaryAddress ? 'Antar ke alamat lain' : 'Antar ke alamat'}
+                </button>
+              </div>
+              <p className="text-sm text-muted-foreground">{returnNote}</p>
+              {errors.deliveryAddressId && <FieldError>{errors.deliveryAddressId}</FieldError>}
 
               {showTypedAddress && (
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-3.5">
                   <PlaceSearch
                     text={deliveryAddressText}
                     onTextChange={(v) => patchDraft({ deliveryAddressText: v })}
@@ -543,6 +546,7 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
                       onChange={(e) => patchDraft({ deliveryDetails: e.target.value })}
                       placeholder="Patokan, blok, atau warna pagar"
                       maxLength={160}
+                      className="min-h-12"
                     />
                   </Field>
                   <PinPicker
@@ -558,54 +562,49 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
                   />
                 </div>
               )}
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Foto Penerimaan & Catatan</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field data-invalid={errors.photos ? true : undefined}>
-                <FieldLabel htmlFor="intake-photos">Foto barang (1–3 foto)</FieldLabel>
-                <FieldDescription>
-                  Ambil foto kondisi awal barang di kasir. Foto tidak disimpan di draf browser.
-                </FieldDescription>
-                <input
-                  ref={fileInputRef}
-                  id="intake-photos"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  capture="environment"
-                  multiple
-                  onChange={handlePhotoPick}
-                  className="sr-only"
+              <Field data-invalid={errors.note ? true : undefined}>
+                <FieldLabel htmlFor="note">Catatan (opsional)</FieldLabel>
+                <Input
+                  id="note"
+                  value={note}
+                  onChange={(e) => patchDraft({ note: e.target.value })}
+                  maxLength={300}
+                  placeholder="Contoh: noda tinta di tas"
+                  className="min-h-12"
                 />
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    isDisabled={photos.length >= MAX_INTAKE_PHOTOS}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="min-h-11"
-                  >
-                    <IconCamera className="size-4" />
-                    {photos.length === 0
-                      ? 'Ambil foto penerimaan'
-                      : `Tambah foto (${photos.length}/${MAX_INTAKE_PHOTOS})`}
-                  </Button>
-                </div>
-                {photos.length > 0 && (
-                  <div className="mt-3 grid grid-cols-3 gap-3">
-                    {photos.map((item, idx) => (
+                {errors.note && <FieldError>{errors.note}</FieldError>}
+              </Field>
+            </section>
+          </div>
+
+          <aside className="flex min-w-0 flex-col gap-3.5 md:sticky md:top-6 md:w-85 md:shrink-0">
+            <section className="flex flex-col gap-3.5 rounded-3xl bg-card p-5">
+              <h2 className="text-lg font-bold tracking-tight">Foto penerimaan</h2>
+              <input
+                ref={fileInputRef}
+                id="intake-photos"
+                aria-label="Foto penerimaan"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                multiple
+                onChange={handlePhotoPick}
+                className="sr-only"
+              />
+              <div className="grid grid-cols-3 gap-2">
+                {Array.from({ length: MAX_INTAKE_PHOTOS }).map((_, idx) => {
+                  const photo = photos[idx]
+                  if (photo) {
+                    return (
                       <div
-                        key={item.url}
-                        className="relative overflow-hidden rounded-lg border border-border bg-muted"
+                        key={photo.url}
+                        className="relative aspect-square overflow-hidden rounded-2xl bg-muted"
                       >
                         <img
-                          src={item.url}
+                          src={photo.url}
                           alt={`Foto penerimaan ${idx + 1}`}
-                          className="aspect-square w-full object-cover"
+                          className="size-full object-cover"
                         />
                         <Button
                           type="button"
@@ -613,44 +612,61 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
                           size="icon"
                           aria-label={`Hapus foto ${idx + 1}`}
                           onClick={() => removePhoto(idx)}
-                          className="absolute top-1.5 right-1.5 size-9"
+                          className="absolute top-1.5 right-1.5 size-8 rounded-full"
                         >
-                          <IconTrash className="size-4" />
+                          <IconTrash className="size-3.5" />
                         </Button>
                       </div>
-                    ))}
-                  </div>
-                )}
-                {errors.photos && <FieldError>{errors.photos}</FieldError>}
-              </Field>
-
-              <Field data-invalid={errors.note ? true : undefined}>
-                <FieldLabel htmlFor="note">
-                  Catatan <span className="font-normal text-muted-foreground">(opsional)</span>
-                </FieldLabel>
-                <Textarea
-                  id="note"
-                  value={note}
-                  onChange={(e) => patchDraft({ note: e.target.value })}
-                  maxLength={300}
-                  rows={3}
-                  placeholder="Catatan khusus kondisi atau permintaan pelanggan"
-                />
-                {errors.note && <FieldError>{errors.note}</FieldError>}
-              </Field>
-            </CardContent>
-          </Card>
-
-          <Button
-            type="submit"
-            size="lg"
-            isDisabled={isSubmitting || totalItems < 1 || photos.length < 1}
-            className="min-h-12 w-full"
-          >
-            <IconCheck className="size-4" />
-            {isSubmitting ? 'Menyimpan…' : 'Simpan & Lanjut ke Pemeriksaan'}
-          </Button>
+                    )
+                  }
+                  const isNext = idx === photos.length
+                  return isNext ? (
+                    <button
+                      key={`slot-${idx}`}
+                      type="button"
+                      aria-label="Ambil foto penerimaan"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex aspect-square cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-primary/40 bg-background text-primary hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <IconCamera className="size-5.5" />
+                    </button>
+                  ) : (
+                    <span
+                      key={`slot-${idx}`}
+                      aria-hidden="true"
+                      className="aspect-square rounded-2xl border-2 border-dashed border-border"
+                    />
+                  )
+                })}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                1–3 foto, diambil sekali saat barang diterima.
+              </p>
+              {errors.photos && <FieldError>{errors.photos}</FieldError>}
+              <Button
+                type="submit"
+                isDisabled={isSubmitting || totalItems < 1 || photos.length < 1}
+                className="hidden min-h-12 w-full rounded-full text-base md:inline-flex"
+              >
+                {isSubmitting ? 'Menyimpan…' : 'Simpan & lanjut periksa'}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                Formulir tetap tersimpan kalau halaman dimuat ulang.
+              </p>
+            </section>
+          </aside>
         </form>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+        <Button
+          type="submit"
+          form="walk-in-form"
+          isDisabled={isSubmitting || totalItems < 1 || photos.length < 1}
+          className="min-h-12 w-full rounded-full text-base"
+        >
+          {isSubmitting ? 'Menyimpan…' : 'Simpan & lanjut periksa'}
+        </Button>
       </div>
     </StaffLayout>
   )

@@ -1,17 +1,17 @@
 import { useState, type SyntheticEvent } from 'react'
 import { Head, router } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
-import { IconArrowLeft, IconCash, IconCheck, IconPlus, IconPrinter } from '@tabler/icons-react'
+import { IconCash, IconCheck, IconPlus, IconPrinter } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { urlFor } from '~/client'
 import Note from '~/components/atoms/note'
 import QrisPaymentPanel from '~/components/molecules/qris_payment_panel'
-import { StaffPageTitle } from '~/components/organisms/staff_top_bar'
 import StaffLayout from '~/components/templates/staff_layout'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { formatRupiah } from '~/lib/format'
+import { STAGE_TONES } from '~/lib/order_status'
 
 type BillLine = {
   id: number
@@ -51,6 +51,17 @@ type Props = {
   qrisConfigured: boolean
 }
 
+function quickCashAmounts(total: number): number[] {
+  const candidates = [total]
+  const steps = [50_000, 100_000, 150_000, 200_000, 250_000, 300_000, 500_000]
+  for (const amount of steps) {
+    if (amount > total && candidates.length < 4) {
+      candidates.push(amount)
+    }
+  }
+  return candidates
+}
+
 export default function WalkInPay({
   order,
   bill,
@@ -61,13 +72,14 @@ export default function WalkInPay({
   qrisConfigured,
 }: Props) {
   const billTotal = bill?.total ?? 0
+  const [method, setMethod] = useState<'cash' | 'qris'>(() => (cashAvailable ? 'cash' : 'qris'))
   const [cashInput, setCashInput] = useState(() => String(billTotal))
   const [cashError, setCashError] = useState<string | null>(null)
   const [cashSubmitting, setCashSubmitting] = useState(false)
 
   const parsedCash = Number(cashInput)
   const isCashValid = Number.isFinite(parsedCash) && parsedCash >= billTotal
-  const changeAmount = Number.isFinite(parsedCash) ? Math.max(0, parsedCash - billTotal) : 0
+  const diffAmount = Number.isFinite(parsedCash) ? parsedCash - billTotal : -billTotal
 
   const isPaid =
     payment?.status === 'paid' ||
@@ -90,167 +102,191 @@ export default function WalkInPay({
 
   return (
     <StaffLayout active="transaksi">
-      <Head title={`Bayar Walk-in ${order.number}`} />
-      <StaffPageTitle title={`Pembayaran ${order.number}`} meta={order.customerName} />
-
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-4 pb-8">
-        <div>
-          <Link
-            href={urlFor('staff.process.index')}
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
-          >
-            <IconArrowLeft aria-hidden="true" className="size-4" />
-            Kembali ke proses
-          </Link>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold tracking-tight">
-            Kasir Walk-in <span className="font-mono">{order.number}</span>
+      <Head title={`Bayar di kasir · ${order.number}`} />
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4.5 px-4 py-5 md:px-6 md:py-9">
+        <header className="flex flex-col gap-0.5">
+          <span className="text-sm text-muted-foreground">
+            Bayar di kasir · <span className="font-mono font-semibold">{order.number}</span>
+          </span>
+          <h1 className="text-3xl leading-tight font-bold tracking-tight tabular-nums lg:text-4xl">
+            {formatRupiah(billTotal)}
           </h1>
-          <p className="text-sm text-muted-foreground">Pelanggan: {order.customerName}</p>
-        </div>
-
-        {bill && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Rincian tagihan</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <ul className="divide-y divide-border text-sm">
-                {bill.lines.map((line) => (
-                  <li
-                    key={line.id}
-                    className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
-                  >
-                    <span>
-                      {line.serviceType === 'addon' ? `+ ${line.serviceName}` : line.serviceName}
-                    </span>
-                    <span className="font-medium tabular-nums">
-                      {formatRupiah(line.chargedPrice)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex items-center justify-between border-t border-border pt-3 text-base font-bold">
-                <span>Total tagihan</span>
-                <span className="tabular-nums">{formatRupiah(bill.total)}</span>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        </header>
 
         {isPaid ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-4 py-8 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <IconCheck aria-hidden="true" className="size-6" />
-              </div>
-              <div className="flex flex-col gap-1">
-                <h2 className="text-lg font-semibold">Pembayaran Lunas</h2>
+          <section className="flex flex-col items-center gap-4 rounded-3xl bg-card p-6 text-center">
+            <div
+              className={cn(
+                'flex size-12 items-center justify-center rounded-full',
+                STAGE_TONES.selesai
+              )}
+            >
+              <IconCheck aria-hidden="true" className="size-6" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <h2 className="text-lg font-bold">Pembayaran Lunas</h2>
+              <p className="text-sm text-muted-foreground">
+                Metode: {payment?.method === 'cash' ? 'Tunai' : 'QRIS'} · Total{' '}
+                <span className="font-semibold text-foreground tabular-nums">
+                  {formatRupiah(payment?.amount ?? billTotal)}
+                </span>
+              </p>
+              {payment?.method === 'cash' && payment.cashReceived !== null && (
                 <p className="text-sm text-muted-foreground">
-                  Metode: {payment?.method === 'cash' ? 'Tunai' : 'QRIS'} · Total{' '}
+                  Diterima{' '}
+                  <span className="tabular-nums">{formatRupiah(payment.cashReceived)}</span> ·
+                  Kembalian{' '}
                   <span className="font-semibold text-foreground tabular-nums">
-                    {formatRupiah(payment?.amount ?? billTotal)}
+                    {formatRupiah(payment.changeAmount ?? 0)}
                   </span>
                 </p>
-                {payment?.method === 'cash' && payment.cashReceived !== null && (
-                  <p className="text-sm text-muted-foreground">
-                    Diterima{' '}
-                    <span className="tabular-nums">{formatRupiah(payment.cashReceived)}</span> ·
-                    Kembalian{' '}
-                    <span className="font-semibold text-foreground tabular-nums">
-                      {formatRupiah(payment.changeAmount ?? 0)}
-                    </span>
+              )}
+            </div>
+
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+              <Link
+                href={urlFor('staff.print.receipt', { id: order.id })}
+                className={cn(buttonVariants(), 'min-h-12 gap-2 rounded-full px-5')}
+              >
+                <IconPrinter className="size-4" />
+                Cetak struk
+              </Link>
+              <Link
+                href={urlFor('staff.walkin.create')}
+                className={cn(
+                  buttonVariants({ variant: 'outline' }),
+                  'min-h-12 gap-2 rounded-full px-5'
+                )}
+              >
+                <IconPlus className="size-4" />
+                Transaksi baru
+              </Link>
+            </div>
+          </section>
+        ) : order.status !== 'awaiting_payment' ? (
+          <Note tone="info">Pesanan ini tidak sedang menunggu pembayaran.</Note>
+        ) : !cashAvailable && !qrisEnabledByStore ? (
+          <Note tone="attention">
+            Semua metode pembayaran sedang dinonaktifkan di pengaturan toko.
+          </Note>
+        ) : (
+          <>
+            <div role="group" aria-label="Metode bayar" className="flex gap-1.5 overflow-x-auto">
+              {cashAvailable && (
+                <button
+                  type="button"
+                  aria-pressed={method === 'cash'}
+                  onClick={() => setMethod('cash')}
+                  className={cn(
+                    'min-h-11 shrink-0 cursor-pointer rounded-full border px-4 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    method === 'cash'
+                      ? 'border-foreground bg-foreground font-semibold text-background'
+                      : 'border-border bg-card font-medium text-foreground hover:bg-muted'
+                  )}
+                >
+                  Tunai
+                </button>
+              )}
+              {qrisEnabledByStore && (
+                <button
+                  type="button"
+                  aria-pressed={method === 'qris'}
+                  onClick={() => setMethod('qris')}
+                  className={cn(
+                    'min-h-11 shrink-0 cursor-pointer rounded-full border px-4 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    method === 'qris'
+                      ? 'border-foreground bg-foreground font-semibold text-background'
+                      : 'border-border bg-card font-medium text-foreground hover:bg-muted'
+                  )}
+                >
+                  QRIS
+                </button>
+              )}
+            </div>
+
+            {method === 'cash' && cashAvailable && (
+              <form
+                onSubmit={handleCashSubmit}
+                className="flex flex-col gap-3.5 rounded-3xl bg-card p-5"
+              >
+                <Field data-invalid={Boolean(cashError) || undefined}>
+                  <FieldLabel htmlFor="walkin-cash-received">Uang diterima</FieldLabel>
+                  <Input
+                    id="walkin-cash-received"
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={cashInput}
+                    onChange={(event) => {
+                      setCashInput(event.target.value)
+                      setCashError(null)
+                    }}
+                    className="min-h-12 text-xl font-bold tabular-nums"
+                  />
+                  {cashError && <FieldError>{cashError}</FieldError>}
+                </Field>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {quickCashAmounts(billTotal).map((amount) => (
+                    <Button
+                      key={amount}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-10 rounded-full px-4"
+                      onPress={() => {
+                        setCashInput(String(amount))
+                        setCashError(null)
+                      }}
+                    >
+                      {amount === billTotal ? 'Uang pas' : formatRupiah(amount)}
+                    </Button>
+                  ))}
+                </div>
+
+                <div className="flex items-baseline justify-between border-t border-border pt-3">
+                  <span className="text-base font-semibold">
+                    {isCashValid ? 'Kembalian' : 'Uang kurang'}
+                  </span>
+                  <strong
+                    className={cn(
+                      'text-2xl font-bold tabular-nums',
+                      isCashValid ? 'text-foreground' : 'text-destructive'
+                    )}
+                  >
+                    {formatRupiah(Math.abs(diffAmount))}
+                  </strong>
+                </div>
+
+                <Button
+                  type="submit"
+                  className="min-h-12 w-full gap-2 rounded-full text-base"
+                  isDisabled={cashSubmitting}
+                >
+                  <IconCash className="size-5" />
+                  Terima pembayaran tunai
+                </Button>
+              </form>
+            )}
+
+            {method === 'qris' && qrisEnabledByStore && (
+              <div className="flex flex-col gap-3">
+                <QrisPaymentPanel
+                  orderId={order.id}
+                  orderNumber={order.number}
+                  orderStatus={order.status}
+                  payment={payment}
+                  qrisAvailable={qrisAvailable && qrisConfigured}
+                  createHref={urlFor('staff.walkin.pay.qris', { id: order.id })}
+                  createLabel="Tampilkan QRIS"
+                  unavailableMessage="Pembayaran QRIS sedang tidak tersedia karena belum dikonfigurasi."
+                />
+                {payment?.status === 'pending' && (
+                  <p className="text-center text-sm text-muted-foreground">
+                    Minta pelanggan scan kode ini. Halaman berpindah sendiri saat pembayaran masuk.
                   </p>
                 )}
               </div>
-
-              <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
-                <Link
-                  href={urlFor('staff.print.receipt', { id: order.id })}
-                  className={buttonVariants({ className: 'min-h-11 gap-2' })}
-                >
-                  <IconPrinter className="size-4" />
-                  Cetak struk
-                </Link>
-                <Link
-                  href={urlFor('staff.walkin.create')}
-                  className={buttonVariants({ variant: 'outline', className: 'min-h-11 gap-2' })}
-                >
-                  <IconPlus className="size-4" />
-                  Walk-in baru
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        ) : order.status !== 'awaiting_payment' ? (
-          <Note tone="info">Pesanan ini tidak sedang menunggu pembayaran.</Note>
-        ) : (
-          <>
-            {!cashAvailable && !qrisEnabledByStore && (
-              <Note tone="attention">
-                Semua metode pembayaran sedang dinonaktifkan di pengaturan toko.
-              </Note>
-            )}
-
-            {cashAvailable && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Bayar Tunai</CardTitle>
-                  <CardDescription>
-                    Masukkan uang yang diterima dari pelanggan untuk mencatat pembayaran.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handleCashSubmit} className="flex flex-col gap-4">
-                    <Field data-invalid={Boolean(cashError) || undefined}>
-                      <FieldLabel htmlFor="walkin-cash-received">Uang diterima (Rp)</FieldLabel>
-                      <Input
-                        id="walkin-cash-received"
-                        type="number"
-                        min={0}
-                        inputMode="numeric"
-                        value={cashInput}
-                        onChange={(event) => {
-                          setCashInput(event.target.value)
-                          setCashError(null)
-                        }}
-                      />
-                      {cashError && <FieldError>{cashError}</FieldError>}
-                    </Field>
-
-                    <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2.5 text-sm">
-                      <span>Kembalian</span>
-                      <span className="font-semibold tabular-nums">
-                        {isCashValid ? formatRupiah(changeAmount) : 'Kurang dari total'}
-                      </span>
-                    </div>
-
-                    <Button
-                      type="submit"
-                      className="min-h-11 w-full gap-2"
-                      isDisabled={cashSubmitting}
-                    >
-                      <IconCash className="size-5" />
-                      Terima Tunai
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-            )}
-
-            {qrisEnabledByStore && (
-              <QrisPaymentPanel
-                orderId={order.id}
-                orderNumber={order.number}
-                orderStatus={order.status}
-                payment={payment}
-                qrisAvailable={qrisAvailable && qrisConfigured}
-                createHref={urlFor('staff.walkin.pay.qris', { id: order.id })}
-                createLabel="Tampilkan QRIS"
-                unavailableMessage="Pembayaran QRIS sedang tidak tersedia karena belum dikonfigurasi."
-              />
             )}
           </>
         )}
