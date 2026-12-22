@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto'
+import vine from '@vinejs/vine'
 import { BaseSeeder } from '@adonisjs/lucid/seeders'
 import User from '#models/user'
 import { Role } from '#enums/role_enum'
 import env from '#start/env'
 import { formatPhone, normalizePhone } from '#helpers/phone'
+import { passwordRule } from '#validators/rules'
 
 const DEMO_PASSWORD = 'password123'
 
@@ -76,18 +78,38 @@ export function demoAccountsBanner() {
   ].join('\n')
 }
 
-// Production: only the owner, with a random password shown once to whoever runs the seed; the
-// owner changes it after the first sign-in and adds the staff in the settings (D145).
+const initialPasswordValidator = vine.create({
+  password: passwordRule(),
+})
+
+// Production: only the owner, from ADMIN_INITIAL_PASSWORD without printing any password; the
+// owner changes it after the first sign-in and adds the staff in the settings (D160, updates D145).
 async function createOwnerAccount() {
+  if (await User.findBy('role', Role.ADMIN)) {
+    console.log('Akun pemilik sudah ada; tidak diubah.')
+    return
+  }
+
   const adminPhone = env.get('ADMIN_PHONE')
   if (!adminPhone) {
     throw new Error('Variabel lingkungan ADMIN_PHONE wajib disetel di lingkungan produksi.')
   }
+  const password = env.get('ADMIN_INITIAL_PASSWORD')?.release()
+  if (!password) {
+    throw new Error(
+      'Variabel lingkungan ADMIN_INITIAL_PASSWORD wajib disetel di lingkungan produksi untuk seed pertama.'
+    )
+  }
+  try {
+    await initialPasswordValidator.validate({ password })
+  } catch {
+    throw new Error('ADMIN_INITIAL_PASSWORD tidak memenuhi aturan kata sandi (8–32 karakter).')
+  }
+
   const phone = normalizePhone(adminPhone)
-  const password = randomBytes(12).toString('base64url')
   await User.create({ fullName: 'Pemilik', phone, password, role: Role.ADMIN, isActive: true })
   console.log(
-    `Akun pemilik: ${formatPhone(phone)} / ${password} -> /staf/masuk (ganti kata sandi setelah masuk)`
+    `Akun pemilik dibuat: ${formatPhone(phone)} -> /staf/masuk (ganti kata sandi setelah masuk)`
   )
 }
 
