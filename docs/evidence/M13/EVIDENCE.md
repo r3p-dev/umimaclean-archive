@@ -1094,3 +1094,96 @@ All in `tmp/evidence/M13/screenshots/`, prefix `m13-stop6-fix1-`. On short pages
 - Staff and owner legal pages were tested but not captured.
 - The log shows a React hydration message for the year in the public footer: the test server's clock is in 2027 and the browser's is not. Earlier logs (`stop3-fix1-axe`) have it too.
 - `CustomerLayout`'s header keeps its own copy of the width; it is not a page container.
+
+## Stop 7: Lacak pesanan for walk-in customers
+
+Date: 2026-12-21. Decision: D152. Requirements: GUEST-14 (new), GUEST-9 and STAFF-11 (extended, owner-authorized PRD edits), GUEST-3 (sitemap fix).
+
+| Criterion (req ID) | Status | Command | Excerpt (≤20 lines) |
+| --- | --- | --- | --- |
+| `/lacak` unlocks with `UMC-00042`, `umc 00042`, `00042` and `42`; wrong pair, unknown, invalid and empty number give the same status, location, flash keys and error; the 6th try is throttled; receipt props carry `trackUrl` and `trackAddress`; the sitemap lists `/masuk`, `/daftar`, `/lacak` (GUEST-14, GUEST-5, GUEST-9, GUEST-3) | PASS | `stop7-final` (functional part) | see below |
+| Walk-in journey: landing footer → `/lacak` → wrong pair keeps the number and clears the digits → `7890` opens the order (GUEST-14) | PASS | `node scripts/evidence_run.ts M13 stop7-guest-journey -- node ace test browser --files guest_journey.spec.ts` | `Tests  2 passed (2)` |
+| Error state: number kept, digits cleared, no axe violations at 360 and 1440 | PASS | `EVIDENCE_MILESTONE=M13 node scripts/evidence_run.ts M13 stop7-error-and-journey -- …` (temporary capture spec, deleted; the journey failure in that run was the test's own lookup, fixed and rerun above) | `Tests  2 passed, 1 failed (3)` |
+| Header fits from 768 px without horizontal scroll | PASS | `EVIDENCE_MILESTONE=M13 node scripts/evidence_run.ts M13 stop7-captures-2 -- …` (temporary spec, deleted) | see below |
+| Touched functional, unit and browser specs, axe on every page (`/lacak` added) | PASS | `node scripts/evidence_run.ts M13 stop7-final -- sh -c '…'` | see below |
+| Full check and knip | lint, typecheck, knip PASS; test 532 of 533, the one failure passed on rerun | `stop7-final`, then `node scripts/evidence_run.ts M13 stop7-rerun-owner-knip -- sh -c 'node ace test browser --files owner_stop2_flow.spec.ts && npm run knip'` | see below |
+
+`stop7-captures-2`: `sw` is the page's scroll width with a 15 px scrollbar, so it must stay at the width minus 15.
+
+```text
+NAV 360 {"sw":345,"logoRight":131.46875,"navLeft":255,"navRight":325,"texts":["Lacak:44"]}
+NAV 767 {"sw":752,"logoRight":131.46875,"navLeft":662,"navRight":732,"texts":["Lacak:44"]}
+NAV 768 {"sw":753,"logoRight":131.46875,"navLeft":152,"navRight":733,"texts":["Cara Kerja:44","Harga:44","FAQ:44","Lacak Pesanan:44","Masuk:44","Pesan Penjemputan:44"]}
+NAV 800 {"sw":785,"logoRight":131.46875,"navLeft":184,"navRight":765,"texts":["Cara Kerja:44","Harga:44","FAQ:44","Lacak Pesanan:44","Masuk:44","Pesan Penjemputan:44"]}
+NAV 900 {"sw":885,"logoRight":131.46875,"navLeft":284,"navRight":865,"texts":["Cara Kerja:44","Harga:44","FAQ:44","Lacak Pesanan:44","Masuk:44","Pesan Penjemputan:44"]}
+NAV 1023 {"sw":1008,"logoRight":131.46875,"navLeft":407,"navRight":988,"texts":["Cara Kerja:44","Harga:44","FAQ:44","Lacak Pesanan:44","Masuk:44","Pesan Penjemputan:44"]}
+NAV 1440 {"sw":1425,"logoRight":267.96875,"navLeft":627.5,"navRight":1268.5,"texts":["Cara Kerja:44","Harga:44","FAQ:44","Lacak Pesanan:44","Masuk:44","Pesan Penjemputan:44"]}
+QR {"x":116.5,"y":469,"width":112,"height":112}
+```
+
+With the full `px-3.5` padding the first run (`stop7-captures`) measured at 768 px:
+
+```text
+NAV 768 {"sw":780,"logoRight":131.46875,"navLeft":139.46875,"navRight":780.46875,"texts":["Cara Kerja:44","Harga:44","FAQ:44","Lacak Pesanan:44","Masuk:44","Pesan Penjemputan:44"]}
+```
+
+so the six links ran 27 px past the screen. The breakpoint stays at 768 px; the ghost links use `px-2` between 768 and 1023 px.
+
+`stop7-final` (functional, unit, browser with axe, then check):
+
+```text
+Tests  20 passed (20)
+Tests  16 passed (16)
+Tests  68 passed (68)
+ok   lint (45s)
+ok   typecheck (16s)
+FAIL test (843s, exit 1)
+Tests  532 passed, 1 failed (533)
+```
+
+The failure was `owner_stop2_flow.spec.ts:55`, `page.waitForLoadState: Timeout 30000ms exceeded` on `/admin/pesanan` while the live-update connection reconnected; Stop 7 does not touch owner pages, the previous full run (`stop7-check`) passed it, and `stop7-rerun-owner-knip` passed it again together with knip (exit 0).
+
+### Screens (Stop 7)
+
+All in `tmp/evidence/M13/screenshots/`, prefix `m13-stop7-`.
+
+- `/lacak`, 360: heading, "UMC-" pill field, four digit boxes with the hint, disabled "Lihat pesanan", help lines, back link (`lacak-360.png`)
+- `/lacak`, 1440: the same next to the dark panel "Pantau cucian kamu tanpa harus masuk." with three perks (`lacak-1440.png`)
+- `/lacak` after a wrong pair, 360 and 1440: red alert above the fields, red border on the number field and the boxes, number kept, boxes empty (`lacak-salah-c-{360,1440}.png`)
+- `/pesanan/:id` locked, 360 and 1440: "Lacak pesanan UMC-00001" with the number on its own line on a phone, boxes, hint, "Pesanan lain? Lacak dengan nomor pesanan", track panel on desktop (`unlock-{360,1440}.png`)
+- `/masuk`, 360 and 1440: "Pesan di toko? Lacak pesanan" replaces the staff line (`masuk-{360,1440}.png`)
+- Landing header at 360, 768 and 1440: "Lacak" alone on a phone; all six items from 768 (`nav-b-{360,768,1440}.png`)
+- Footer at 360 and 1440: Akun column Daftar, Masuk, Lacak pesanan, Masuk tim Umima (`footer-{360,1440}.png`)
+- `/staf/cetak/:id/struk`, 360: after the total a dashed rule, "LACAK PESANAN", a 112 px QR, the scan line, "Atau buka localhost:3334/lacak", dashed rule, thanks line (`struk-360.png`)
+
+Older captures of this stop (`lacak-salah-*`, `lacak-salah-b-*`, `nav-*` without `b`) show the states before the fixes listed above.
+
+### How it works
+
+- **Track form:** `POST /lacak` → `OrderTrackingController.store` → `trackOrderValidator` (number → order id, or 0 when it is not 1–9 digits) → `OrderService.verifyUnlockDigits(id, digits, ip, message)` (limits per IP and per order, one query joining the customer's phone) → `markOrderUnlocked(session)` → redirect to `/pesanan/:id`. Any refusal throws one field error on `digits`, shown in the alert.
+- **Receipt:** `WorkshopController.printReceipt` adds `trackUrl` (`APP_URL` + `/pesanan/:id`) and `trackAddress` (host + `/lacak`) → `print/receipt.tsx` draws the QR with `qrcode` as an SVG image.
+
+### Code tour
+
+1. `docs/PRD/guest.md`, `docs/PRD/staff.md`: GUEST-14, GUEST-9 and STAFF-11 (owner-authorized)
+2. `start/routes.ts`, `app/validators/order_validator.ts`, `app/controllers/order_tracking_controller.ts`: `/lacak`
+3. `app/services/order_service.ts`, `app/models/order.ts`: one query for the phone; `customerPhone()` had no other caller
+4. `inertia/pages/auth/track.tsx`, `inertia/pages/customer/orders/unlock.tsx`: the two forms
+5. `inertia/components/{templates/auth_layout,organisms/auth_brand_panel}.tsx`: `variant` (`customer`, `staff`, `track`)
+6. `inertia/components/organisms/{site_header,site_footer}.tsx`, `inertia/pages/auth/login.tsx`: entry links
+7. `inertia/components/ui/alert.tsx`: the destructive text uses `text-red-700`, like the destructive button, because `text-destructive/90` on its tint failed axe colour contrast
+8. `app/controllers/{workshop,seo}_controller.ts`, `inertia/pages/staff/print/receipt.tsx`: QR, short address, sitemap
+
+### Remaining differences vs design files
+
+- The phone "Lacak" and the wide "Lacak Pesanan" are one link whose second word shows from 768 px; `Main.dc.html` in the design folder still has no Lacak, so the header follows the owner's text.
+- Between 768 and 1023 px the ghost links have 8 px side padding instead of 14 px, so the row fits.
+- "Lihat pesanan" is disabled until the number and four digits are filled; the board shows it filled.
+- Digit boxes keep the shared `rounded-xl` and their labels "Digit n dari 4" (the board says "Angka n").
+- The board's perk icons are used as drawn (truck, magnifier, receipt), also where the receipt icon sits next to "Foto bukti".
+
+### Known limitations (Stop 7)
+
+- A crafted request with an invalid number counts against order 0's limiter, shared by everyone sending invalid numbers; the form itself only sends digits.
+- The QR is drawn after the page loads; printing before that shows an empty square.
+- On the development server the short address shows `localhost:3334/lacak`; production shows the host of `APP_URL`.
