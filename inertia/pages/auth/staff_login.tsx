@@ -73,4 +73,4 @@ export default function StaffLogin() {
   )
 }
 
-StaffLogin.layout = (page: ReactNode) => <AuthLayout isStaff>{page}</AuthLayout>
+StaffLogin.layout = (page: ReactNode) => <AuthLayout variant="staff">{page}</AuthLayout>

@@ -1,4 +1,6 @@
+import type { ApiClient } from '@japa/api-client'
 import { test } from '@japa/runner'
+import limiter from '@adonisjs/limiter/services/main'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import { ItemKind } from '#enums/item_kind_enum'
@@ -24,6 +26,16 @@ import Service from '#models/service'
 import User from '#models/user'
 import { fakeWhatsApp } from '../helpers/fake_whatsapp_service.js'
 import { visitRedirect } from '../helpers/inertia.js'
+
+function submitTrack(client: ApiClient, number: string, digits: string) {
+  return client
+    .post('/lacak')
+    .withInertia()
+    .header('Referer', '/lacak')
+    .json({ number, digits })
+    .withCsrfToken()
+    .redirects(0)
+}
 
 function createUser(phone: string, role: Role = Role.CUSTOMER) {
   return User.create({
@@ -103,6 +115,7 @@ test.group(
   'Customer order pages /pesanan, /pesanan/:id, cancel (CUST-7, CUST-8, CUST-9, ORD-4)',
   (group) => {
     group.each.setup(async () => {
+      await limiter.clear(['memory'])
       await testUtils.db().seed()
       return testUtils.db().wrapInGlobalTransaction()
     })
@@ -297,6 +310,74 @@ test.group(
       // A separate session without the unlock still sees the unlock form.
       const freshSession = await client.get(`/pesanan/${order.id}`).withInertia()
       freshSession.assertInertiaComponent('customer/orders/unlock')
+    })
+
+    test('POST /lacak unlocks the order for every way to write its number (GUEST-14)', async ({
+      client,
+    }) => {
+      const owner = await createUser('6281200007890')
+      const order = await createSampleOrder(owner, OrderStatus.AWAITING_PICKUP, 'track-right')
+      const padded = String(order.id).padStart(5, '0')
+
+      const form = await client.get('/lacak').withInertia()
+      form.assertStatus(200)
+      form.assertInertiaComponent('auth/track')
+
+      for (const number of [`UMC-${padded}`, `umc ${padded}`, padded, String(order.id)]) {
+        const response = await submitTrack(client, number, '7890')
+        response.assertStatus(302)
+        response.assertHeader('location', `/pesanan/${order.id}`)
+        const detail = await visitRedirect(client, response)
+        detail.assertInertiaComponent('customer/orders/show')
+      }
+    })
+
+    test('POST /lacak answers an unknown number, a wrong pair and an invalid number alike (GUEST-14)', async ({
+      client,
+      assert,
+    }) => {
+      const owner = await createUser('6281200007891')
+      const order = await createSampleOrder(owner, OrderStatus.AWAITING_PICKUP, 'track-wrong')
+
+      const wrongPair = await submitTrack(client, String(order.id), '0000')
+      const unknown = await submitTrack(client, '999999999', '0000')
+      const invalid = await submitTrack(client, 'abc', '0000')
+      const empty = await submitTrack(client, '', '0000')
+
+      const page = await visitRedirect(client, wrongPair)
+      assert.deepEqual(page.inertiaProps.errors, {
+        digits: 'Nomor pesanan atau 4 angka tidak cocok. Cek lagi struk kamu.',
+      })
+      for (const other of [unknown, invalid, empty]) {
+        assert.equal(other.status(), wrongPair.status())
+        assert.equal(other.header('location'), wrongPair.header('location'))
+        const { input: otherInput, ...otherFlash } = other.flashMessages()
+        const { input: wrongInput, ...wrongFlash } = wrongPair.flashMessages()
+        assert.deepEqual(otherFlash, wrongFlash)
+        assert.sameMembers(Object.keys(otherInput ?? {}), Object.keys(wrongInput ?? {}))
+        const otherPage = await visitRedirect(client, other)
+        assert.deepEqual(otherPage.inertiaProps.errors, page.inertiaProps.errors)
+      }
+    })
+
+    test('POST /lacak refuses the 6th try after 5 wrong ones (GUEST-5, GUEST-14)', async ({
+      client,
+      assert,
+    }) => {
+      const owner = await createUser('6281200007892')
+      const order = await createSampleOrder(owner, OrderStatus.AWAITING_PICKUP, 'track-limit')
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        await submitTrack(client, String(order.id), '0000')
+      }
+      const blocked = await visitRedirect(
+        client,
+        await submitTrack(client, String(order.id), '7892')
+      )
+      assert.match(
+        (blocked.inertiaProps.errors as { digits: string }).digits,
+        /^Terlalu banyak percobaan\./
+      )
     })
 
     test('GET /pesanan/:id shows the itemized bill, payment and proof photos (CUST-7, GUEST-6, PHOTO-2)', async ({

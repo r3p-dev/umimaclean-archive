@@ -60,11 +60,27 @@ export const cancelOrderValidator = vine.create({
 })
 
 // GUEST-4: 4 last digits of the order's phone number.
+const lastFourDigits = vine
+  .string()
+  .trim()
+  .regex(/^\d{4}$/)
+
 export const unlockOrderValidator = vine.create({
-  digits: vine
-    .string()
-    .trim()
-    .regex(/^\d{4}$/),
+  digits: lastFourDigits,
+})
+
+// GUEST-14: the order number as printed or typed (UMC-00042, 00042, 42). Anything else becomes 0,
+// which no order has, so it gets the same answer as an unknown number.
+function toOrderId(value: unknown) {
+  const digits = String(value ?? '')
+    .replace(/^\s*umc/i, '')
+    .replace(/[\s-]/g, '')
+  return /^\d{1,9}$/.test(digits) ? Number(digits) : 0
+}
+
+export const trackOrderValidator = vine.create({
+  number: vine.number().parse(toOrderId),
+  digits: lastFourDigits,
 })
 
 // OWN-3: owner single-order cancellation reason (3–200 characters).

@@ -4,6 +4,7 @@ import {
   IconClipboardCheck,
   IconReceipt,
   IconRoute,
+  IconSearch,
   IconTruckDelivery,
   IconWashMachine,
 } from '@tabler/icons-react'
@@ -11,50 +12,73 @@ import Logo from '~/components/atoms/logo'
 
 type Benefit = { icon: ComponentType<SVGProps<SVGSVGElement>>; title: string; text: string }
 
-const CUSTOMER: { headline: string; benefits: Benefit[] } = {
-  headline: 'Sepatu dan tas bersih tanpa keluar rumah.',
-  benefits: [
-    {
-      icon: IconTruckDelivery,
-      title: 'Jemput & antar gratis',
-      text: 'Kota Bandung, Cimahi, dan sebagian Kab. Bandung.',
-    },
-    {
-      icon: IconClipboardCheck,
-      title: 'Tidak perlu memilih layanan',
-      text: 'Tim kami memeriksa barang lalu menentukan layanan dan harga.',
-    },
-    {
-      icon: IconReceipt,
-      title: 'Riwayat & alamat tersimpan',
-      text: 'Pesan lagi tanpa mengisi data dari awal.',
-    },
-  ],
+export type AuthVariant = 'customer' | 'staff' | 'track'
+
+const CONTENT: Record<AuthVariant, { headline: string; benefits: Benefit[] }> = {
+  customer: {
+    headline: 'Sepatu dan tas bersih tanpa keluar rumah.',
+    benefits: [
+      {
+        icon: IconTruckDelivery,
+        title: 'Jemput & antar gratis',
+        text: 'Kota Bandung, Cimahi, dan sebagian Kab. Bandung.',
+      },
+      {
+        icon: IconClipboardCheck,
+        title: 'Tidak perlu memilih layanan',
+        text: 'Tim kami memeriksa barang lalu menentukan layanan dan harga.',
+      },
+      {
+        icon: IconReceipt,
+        title: 'Riwayat & alamat tersimpan',
+        text: 'Pesan lagi tanpa mengisi data dari awal.',
+      },
+    ],
+  },
+  staff: {
+    headline: 'Aplikasi staf dan dasbor owner.',
+    benefits: [
+      {
+        icon: IconRoute,
+        title: 'Jemput & antar',
+        text: 'Antrean tugas, rute, dan foto bukti di satu tempat.',
+      },
+      {
+        icon: IconWashMachine,
+        title: 'Proses di workshop',
+        text: 'Periksa barang, tentukan layanan, pantau pencucian.',
+      },
+      {
+        icon: IconReceipt,
+        title: 'Ringkasan bisnis',
+        text: 'Owner memantau pesanan, omzet, dan aktivitas staf.',
+      },
+    ],
+  },
+  track: {
+    headline: 'Pantau cucian kamu tanpa harus masuk.',
+    benefits: [
+      {
+        icon: IconTruckDelivery,
+        title: 'Status terkini',
+        text: 'Dari diterima, dicuci, sampai siap diambil.',
+      },
+      {
+        icon: IconSearch,
+        title: 'Rincian & tagihan',
+        text: 'Layanan, harga, dan pembayaran per barang.',
+      },
+      {
+        icon: IconReceipt,
+        title: 'Foto bukti',
+        text: 'Foto barang saat diterima dan saat selesai.',
+      },
+    ],
+  },
 }
 
-const STAFF: typeof CUSTOMER = {
-  headline: 'Aplikasi staf dan dasbor owner.',
-  benefits: [
-    {
-      icon: IconRoute,
-      title: 'Jemput & antar',
-      text: 'Antrean tugas, rute, dan foto bukti di satu tempat.',
-    },
-    {
-      icon: IconWashMachine,
-      title: 'Proses di workshop',
-      text: 'Periksa barang, tentukan layanan, pantau pencucian.',
-    },
-    {
-      icon: IconReceipt,
-      title: 'Ringkasan bisnis',
-      text: 'Owner memantau pesanan, omzet, dan aktivitas staf.',
-    },
-  ],
-}
-
-export default function AuthBrandPanel({ isStaff = false }: { isStaff?: boolean }) {
-  const content = isStaff ? STAFF : CUSTOMER
+export default function AuthBrandPanel({ variant }: { variant: AuthVariant }) {
+  const content = CONTENT[variant]
 
   return (
     // basis-[48%] matches the approved desktop split; min-h fills the viewport minus lg:p-3.

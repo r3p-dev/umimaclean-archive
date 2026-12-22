@@ -138,6 +138,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/payment_webhooks_controller').default['handle']>>>
     }
   }
+  'guest.track': {
+    methods: ["GET","HEAD"]
+    pattern: '/lacak'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/order_tracking_controller').default['create']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/order_tracking_controller').default['create']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/order_tracking_controller').default['create']>>>
+    }
+  }
+  'guest.track.submit': {
+    methods: ["POST"]
+    pattern: '/lacak'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/order_validator').trackOrderValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/order_validator').trackOrderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/order_tracking_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/order_tracking_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/order_tracking_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'customer.orders.show': {
     methods: ["GET","HEAD"]
     pattern: '/pesanan/:id'

@@ -473,8 +473,13 @@ export default class OrderService {
 
   // GUEST-4, GUEST-5: verifies the 4 last digits of the order's phone number.
   // Limits: 5 wrong tries per 15 minutes per IP and per order, 20 per order per 24 hours.
-  // Refusals never reveal whether an order exists.
-  async verifyUnlockDigits(orderId: number, digits: string, ip: string) {
+  // Refusals never reveal whether an order exists: one query and one message for every wrong try.
+  async verifyUnlockDigits(
+    orderId: number,
+    digits: string,
+    ip: string,
+    failedMessage = UNLOCK_FAILED_MESSAGE
+  ) {
     const ipLimiter = limiter.use({ requests: UNLOCK_MAX_IP_FAILURES, duration: '15 mins' })
     const order15mLimiter = limiter.use({
       requests: UNLOCK_MAX_ORDER_15M_FAILURES,
@@ -514,13 +519,17 @@ export default class OrderService {
       )
     }
 
-    const order = await Order.query().where('id', orderId).preload('user').first()
-    const phone = order?.customerPhone()
+    const order = await Order.query()
+      .join('users', 'users.id', 'orders.user_id')
+      .where('orders.id', orderId)
+      .select('orders.*', 'users.phone as customer_phone')
+      .first()
+    const phone = order?.$extras.customer_phone as string | null | undefined
     if (!order || !phone || phone.slice(-4) !== digits) {
       await ipLimiter.increment(ipKey)
       await order15mLimiter.increment(order15mKey)
       await order24hLimiter.increment(order24hKey)
-      fieldError('digits', UNLOCK_FAILED_MESSAGE, 'invalidDigits')
+      fieldError('digits', failedMessage, 'invalidDigits')
     }
 
     return order

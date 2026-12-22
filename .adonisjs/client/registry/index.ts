@@ -68,6 +68,18 @@ const routes = {
     tokens: [[0,"webhooks"],[0,"payment"]],
     types: placeholder as Registry['webhooks.payment']['types'],
   },
+  'guest.track': {
+    methods: ["GET","HEAD"],
+    pattern: '/lacak',
+    tokens: [[0,"lacak"]],
+    types: placeholder as Registry['guest.track']['types'],
+  },
+  'guest.track.submit': {
+    methods: ["POST"],
+    pattern: '/lacak',
+    tokens: [[0,"lacak"]],
+    types: placeholder as Registry['guest.track.submit']['types'],
+  },
   'customer.orders.show': {
     methods: ["GET","HEAD"],
     pattern: '/pesanan/:id',

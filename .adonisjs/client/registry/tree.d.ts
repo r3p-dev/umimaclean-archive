@@ -21,6 +21,11 @@ export interface ApiDefinition {
   webhooks: {
     payment: typeof routes['webhooks.payment']
   }
+  guest: {
+    track: typeof routes['guest.track'] & {
+      submit: typeof routes['guest.track.submit']
+    }
+  }
   customer: {
     orders: {
       show: typeof routes['customer.orders.show']

@@ -15,6 +15,8 @@ router.get('/robots.txt', [controllers.Seo, 'robots'])
 router.get('/sitemap.xml', [controllers.Seo, 'sitemap'])
 router.post('/webhooks/payment', [controllers.PaymentWebhooks, 'handle']).as('webhooks.payment')
 
+router.get('/lacak', [controllers.OrderTracking, 'create']).as('guest.track')
+router.post('/lacak', [controllers.OrderTracking, 'store']).as('guest.track.submit')
 router
   .group(() => {
     router.get('/pesanan/:id', [controllers.OrderTracking, 'show']).as('customer.orders.show')

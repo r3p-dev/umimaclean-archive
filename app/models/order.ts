@@ -121,10 +121,6 @@ export default class Order extends OrderSchema {
     return ORDER_TRANSITIONS[this.status].includes(status)
   }
 
-  customerPhone(): string | null {
-    return this.user?.phone ?? null
-  }
-
   customerName(): string {
     return this.user?.fullName ?? 'Pelanggan'
   }

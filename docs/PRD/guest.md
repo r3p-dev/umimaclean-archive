@@ -15,12 +15,13 @@ Anyone who is not signed in: people browsing the site, people signing up or in, 
 - **GUEST-4** Anyone who is not the order's signed-in owner opens `/pesanan/:id` and is asked for the **last 4 digits of the order's phone number**. The right digits unlock that order for the current session only.
 - **GUEST-5** Limits: 5 wrong tries per 15 minutes per IP and per order, 20 per order per 24 hours. Responses don't reveal whether an order exists.
 - **GUEST-6** An unlocked order shows the same detail a signed-in customer sees (`customer.md` CUST-7), without the cancel button.
+- **GUEST-14** **Track an order** (`/lacak`): anyone can enter an order number (accepts `UMC-00042`, `00042` or `42`) and the last 4 digits of the order's phone number. The right pair unlocks that order for the current session (as GUEST-4) and opens `/pesanan/:id`. The same limits as GUEST-5 apply, a wrong pair and an unknown number get the same answer, and the response never reveals whether an order exists. Linked from the landing nav ("Lacak" on phones, "Lacak Pesanan" on wide screens), the footer and the sign-in page.
 
 ## 3. Walk-in customers who have not registered
 
 - **GUEST-7** A walk-in customer is identified by the name and phone number staff typed (`staff.md` STAFF-12). If that phone has no customer account, a customer account that is not activated is created for it; every order belongs to an account.
 - **GUEST-8** They pay at the counter right after inspection (`staff.md` STAFF-14), never through a payment link, and receive no payment reminders.
-- **GUEST-9** Their only message is "order received", **sent after the counter payment** (MSG-1). Its link opens the order page with the 4-digit unlock (GUEST-4).
+- **GUEST-9** Their only message is "order received", **sent after the counter payment** (MSG-1). Its link opens the order page with the 4-digit unlock (GUEST-4). The counter receipt (STAFF-11) carries a QR code of the same link and the short address `/lacak`, so the customer can reach the order even when no message is sent.
 
 ## 4. Sign-up and sign-in (customers)
 
@@ -37,6 +38,7 @@ Anyone who is not signed in: people browsing the site, people signing up or in, 
 | Terms, privacy                  | `/syarat`, `/privasi`                  |
 | Sitemap, robots                 | `/sitemap.xml`, `/robots.txt`          |
 | Order (unlock form or detail)   | `/pesanan/:id`                         |
+| Track an order                  | `/lacak`                               |
 | Register                        | `/daftar`                              |
 | OTP verification (all purposes) | `/verifikasi`                          |
 | Sign in                         | `/masuk`                               |

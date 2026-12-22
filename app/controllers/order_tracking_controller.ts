@@ -7,12 +7,26 @@ import Order from '#models/order'
 
 import OrderService from '#services/order_service'
 import OrderDetailTransformer from '#transformers/order_detail_transformer'
-import { unlockOrderValidator } from '#validators/order_validator'
+import { trackOrderValidator, unlockOrderValidator } from '#validators/order_validator'
 
-// GUEST-4, GUEST-5, GUEST-6, CUST-7: public order tracking with 4-digit phone unlock.
+const TRACK_FAILED_MESSAGE = 'Nomor pesanan atau 4 angka tidak cocok. Cek lagi struk kamu.'
+
+// GUEST-4, GUEST-5, GUEST-6, GUEST-14, CUST-7: public order tracking with 4-digit phone unlock.
 @inject()
 export default class OrderTrackingController {
   constructor(protected orderService: OrderService) {}
+
+  async create({ inertia }: HttpContext) {
+    return inertia.render('auth/track', {})
+  }
+
+  async store({ request, response, session }: HttpContext) {
+    const { number: orderId, digits } = await request.validateUsing(trackOrderValidator)
+    await this.orderService.verifyUnlockDigits(orderId, digits, request.ip(), TRACK_FAILED_MESSAGE)
+    markOrderUnlocked(session, orderId)
+
+    return response.redirect().toRoute('customer.orders.show', { id: orderId })
+  }
 
   async show({ auth, params, session, inertia }: HttpContext) {
     const orderId = Number(params.id)

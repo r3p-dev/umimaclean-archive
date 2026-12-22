@@ -9,7 +9,7 @@ const alertVariants = cva(
       variant: {
         default: 'bg-accent text-accent-foreground',
         destructive:
-          'bg-destructive/10 text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
+          'bg-destructive/10 text-red-700 *:data-[slot=alert-description]:text-red-700 *:[svg]:text-current',
       },
     },
     defaultVariants: {
