@@ -84,6 +84,8 @@ export default class TripsController {
               first.stop.estimatedSecondsFromPrevious !== null
                 ? Math.max(1, Math.round(first.stop.estimatedSecondsFromPrevious / 60))
                 : null,
+            distanceMeters: first.stop.estimatedMetersFromPrevious,
+            isEstimate: first.stop.isEstimate,
           }
         : null,
     })
@@ -196,6 +198,8 @@ export default class TripsController {
             stop.estimatedSecondsFromPrevious !== null
               ? Math.max(1, Math.round(stop.estimatedSecondsFromPrevious / 60))
               : null,
+          distanceMeters: stop.estimatedMetersFromPrevious,
+          isEstimate: stop.isEstimate,
           whatsappUrl:
             queue === 'pickup' && !this.whatsapp.isEnabled()
               ? whatsappMessageUrl(

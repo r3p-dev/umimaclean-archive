@@ -32,7 +32,17 @@ type QueueStop = {
   itemSummary: string
   isSkippedToday: boolean
   estimatedMinutes: number | null
+  distanceMeters: number | null
+  isEstimate: boolean
   whatsappUrl: string | null
+}
+
+function formatDistanceMeters(meters: number, isEstimate: boolean) {
+  const prefix = isEstimate ? '±' : ''
+  if (meters >= 1000) {
+    return `${prefix}${(meters / 1000).toFixed(1).replace('.', ',')} km`
+  }
+  return `${prefix}${meters} m`
 }
 
 type QueueBlock = {
@@ -259,10 +269,19 @@ export default function StaffTripQueue({
                         </span>
                       }
                       side={
-                        stop.estimatedMinutes !== null ? (
-                          <span className="text-sm font-semibold tabular-nums text-muted-foreground">
-                            {isOptimized ? '' : '±'}
-                            {stop.estimatedMinutes} mnt
+                        stop.estimatedMinutes !== null || stop.distanceMeters !== null ? (
+                          <span className="flex flex-col items-end tabular-nums">
+                            {stop.distanceMeters !== null && (
+                              <strong className="text-sm font-bold text-foreground">
+                                {formatDistanceMeters(stop.distanceMeters, stop.isEstimate)}
+                              </strong>
+                            )}
+                            {stop.estimatedMinutes !== null && (
+                              <span className="text-sm text-muted-foreground">
+                                {stop.isEstimate ? '±' : ''}
+                                {stop.estimatedMinutes} mnt
+                              </span>
+                            )}
                           </span>
                         ) : null
                       }

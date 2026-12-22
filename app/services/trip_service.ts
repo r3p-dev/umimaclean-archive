@@ -67,6 +67,8 @@ export type QueueStopEntry = {
   address: OrderAddress
   isSkippedToday: boolean
   estimatedSecondsFromPrevious: number | null
+  estimatedMetersFromPrevious: number | null
+  isEstimate: boolean
 }
 
 export type QueueBlock = {
@@ -707,6 +709,8 @@ export default class TripService {
         address,
         isSkippedToday: this.#isSkippedToday(order, queueStatus, startOfToday),
         estimatedSecondsFromPrevious: null,
+        estimatedMetersFromPrevious: null,
+        isEstimate: false,
       })
     }
 
@@ -737,20 +741,34 @@ export default class TripService {
       return { stops: [], isOptimized: true }
     }
     if (stops.length === 1) {
-      const durations = await this.routing.tableDurations([
-        origin,
-        { lat: stops[0].address.lat, lng: stops[0].address.lng },
-      ])
-      const duration = durations?.[0]?.[1]
+      const target = { lat: stops[0].address.lat, lng: stops[0].address.lng }
+      const matrix = await this.routing.table([origin, target])
+      const duration = matrix?.durations?.[0]?.[1]
+      const distance = matrix?.distances?.[0]?.[1]
+      if (typeof duration === 'number' && typeof distance === 'number') {
+        return {
+          stops: [
+            {
+              ...stops[0],
+              estimatedSecondsFromPrevious: Math.round(duration),
+              estimatedMetersFromPrevious: Math.round(distance),
+              isEstimate: false,
+            },
+          ],
+          isOptimized: true,
+        }
+      }
+      const fallback = estimateStraightLineRoute(origin, target)
       return {
         stops: [
           {
             ...stops[0],
-            estimatedSecondsFromPrevious:
-              typeof duration === 'number' ? Math.round(duration) : null,
+            estimatedSecondsFromPrevious: fallback.durationSeconds,
+            estimatedMetersFromPrevious: fallback.distanceMeters,
+            isEstimate: true,
           },
         ],
-        isOptimized: durations !== null,
+        isOptimized: false,
       }
     }
 
@@ -758,24 +776,46 @@ export default class TripService {
       origin,
       ...stops.map((entry) => ({ lat: entry.address.lat, lng: entry.address.lng })),
     ]
-    const durations = await this.routing.tableDurations(points)
-    if (!durations || durations.length !== points.length) {
-      return { stops, isOptimized: false }
+    const matrix = await this.routing.table(points)
+    if (
+      !matrix ||
+      matrix.durations.length !== points.length ||
+      matrix.distances.length !== points.length
+    ) {
+      let prev = origin
+      return {
+        stops: stops.map((entry) => {
+          const target = { lat: entry.address.lat, lng: entry.address.lng }
+          const fallback = estimateStraightLineRoute(prev, target)
+          prev = target
+          return {
+            ...entry,
+            estimatedSecondsFromPrevious: fallback.durationSeconds,
+            estimatedMetersFromPrevious: fallback.distanceMeters,
+            isEstimate: true,
+          }
+        }),
+        isOptimized: false,
+      }
     }
 
     const remaining = new Set<number>(stops.map((_, index) => index))
     const ordered: QueueStopEntry[] = []
     let currentMatrixIndex = 0
+    let prevPoint = origin
 
     while (remaining.size > 0) {
       let bestStopIndex: number | null = null
       let bestDuration = Number.POSITIVE_INFINITY
+      let bestDistance: number | null = null
 
       for (const stopIndex of remaining) {
         const matrixIndex = stopIndex + 1
-        const duration = durations[currentMatrixIndex]?.[matrixIndex]
+        const duration = matrix.durations[currentMatrixIndex]?.[matrixIndex]
+        const distance = matrix.distances[currentMatrixIndex]?.[matrixIndex]
         if (typeof duration === 'number' && duration < bestDuration) {
           bestDuration = duration
+          bestDistance = typeof distance === 'number' ? distance : null
           bestStopIndex = stopIndex
         }
       }
@@ -783,15 +823,31 @@ export default class TripService {
       if (bestStopIndex === null) {
         // Fallback for disconnected/null OSRM cell: append remaining in scheduled order.
         for (const stopIndex of remaining) {
-          ordered.push(stops[stopIndex])
+          const entry = stops[stopIndex]
+          const target = { lat: entry.address.lat, lng: entry.address.lng }
+          const fallback = estimateStraightLineRoute(prevPoint, target)
+          prevPoint = target
+          ordered.push({
+            ...entry,
+            estimatedSecondsFromPrevious: fallback.durationSeconds,
+            estimatedMetersFromPrevious: fallback.distanceMeters,
+            isEstimate: true,
+          })
         }
         return { stops: ordered, isOptimized: false }
       }
 
       remaining.delete(bestStopIndex)
+      const picked = stops[bestStopIndex]
+      const target = { lat: picked.address.lat, lng: picked.address.lng }
+      const fallback = bestDistance === null ? estimateStraightLineRoute(prevPoint, target) : null
+      prevPoint = target
       ordered.push({
-        ...stops[bestStopIndex],
+        ...picked,
         estimatedSecondsFromPrevious: Math.round(bestDuration),
+        estimatedMetersFromPrevious:
+          bestDistance !== null ? Math.round(bestDistance) : fallback!.distanceMeters,
+        isEstimate: bestDistance === null,
       })
       currentMatrixIndex = bestStopIndex + 1
     }

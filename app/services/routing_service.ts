@@ -8,9 +8,15 @@ export type RouteResult = {
   geometry: [number, number][]
 }
 
+export type RoutingTableResult = {
+  durations: (number | null)[][]
+  distances: (number | null)[][]
+}
+
 type RoutingTableResponse = {
   code?: string
   durations?: (number | null)[][]
+  distances?: (number | null)[][]
 }
 
 type RoutingRouteResponse = {
@@ -41,14 +47,14 @@ export default class RoutingService {
     return env.get('OSRM_TIMEOUT_MS') ?? DEFAULT_TIMEOUT_MS
   }
 
-  async tableDurations(points: GeoPoint[]): Promise<(number | null)[][] | null> {
+  async table(points: GeoPoint[]): Promise<RoutingTableResult | null> {
     const baseUrl = this.baseUrl()
     if (!baseUrl || points.length < 2) {
       return null
     }
 
     const coordinates = points.map((point) => `${point.lng},${point.lat}`).join(';')
-    const url = `${baseUrl}/table/v1/driving/${coordinates}?annotations=duration`
+    const url = `${baseUrl}/table/v1/driving/${coordinates}?annotations=duration,distance`
 
     try {
       const response = await fetch(url, {
@@ -59,11 +65,14 @@ export default class RoutingService {
         return null
       }
       const body = (await response.json()) as RoutingTableResponse
-      if (body.code !== 'Ok' || !Array.isArray(body.durations)) {
+      if (body.code !== 'Ok' || !Array.isArray(body.durations) || !Array.isArray(body.distances)) {
         logger.warn({ code: body.code }, 'OSRM table returned unexpected payload')
         return null
       }
-      return body.durations
+      return {
+        durations: body.durations,
+        distances: body.distances,
+      }
     } catch (error) {
       logger.warn({ err: error }, 'OSRM table request error')
       return null

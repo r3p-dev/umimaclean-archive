@@ -42,6 +42,16 @@ type NextStop = {
   kecamatan: string
   blockLabel: string
   estimatedMinutes: number | null
+  distanceMeters: number | null
+  isEstimate: boolean
+}
+
+function formatDistanceMeters(meters: number, isEstimate: boolean) {
+  const prefix = isEstimate ? '±' : ''
+  if (meters >= 1000) {
+    return `${prefix}${(meters / 1000).toFixed(1).replace('.', ',')} km`
+  }
+  return `${prefix}${meters} m`
 }
 
 type Props = {
@@ -106,7 +116,10 @@ function bandFor(
     ? [
         nextStop.blockLabel === 'Terlambat' ? 'Terlambat dari jadwal' : nextStop.blockLabel,
         nextStop.kecamatan,
-        nextStop.estimatedMinutes !== null && `${nextStop.estimatedMinutes} mnt`,
+        nextStop.distanceMeters !== null &&
+          formatDistanceMeters(nextStop.distanceMeters, nextStop.isEstimate),
+        nextStop.estimatedMinutes !== null &&
+          `${nextStop.isEstimate ? '±' : ''}${nextStop.estimatedMinutes} mnt`,
       ]
         .filter(Boolean)
         .join(' · ')
