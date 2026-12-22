@@ -176,6 +176,7 @@ export default class WorkshopController {
       services: services.map((service) => ({
         id: service.id,
         name: service.name,
+        description: service.description ?? null,
         type: service.type,
         itemKinds: service.itemKinds,
         price: service.price,
@@ -219,14 +220,21 @@ export default class WorkshopController {
         customerName: order.user?.fullName ?? 'Pelanggan',
         note: order.note,
       },
-      items: order.items.map((item) => ({
-        id: item.id,
-        itemKind: item.itemKind,
-        itemKindLabel: ItemKindLabel[item.itemKind],
-        name: item.displayName(),
-        size: item.size ?? '',
-        conditionNote: item.conditionNote ?? '',
-      })),
+      items: order.items.map((item) => {
+        const services = (activeBill?.lines ?? [])
+          .filter((line) => line.orderItemId === item.id)
+          .map((line) => line.serviceName)
+          .join(' + ')
+        return {
+          id: item.id,
+          itemKind: item.itemKind,
+          itemKindLabel: ItemKindLabel[item.itemKind],
+          name: item.displayName(),
+          size: item.size ?? '',
+          conditionNote: item.conditionNote ?? '',
+          serviceSummary: services || null,
+        }
+      }),
       billTotal: activeBill?.total ?? null,
     })
   }
