@@ -24,7 +24,7 @@ export default function SiteHeader() {
               className={cn(
                 buttonVariants({
                   variant: 'ghost',
-                  className: 'hidden px-3.5 text-sm lg:inline-flex',
+                  className: 'hidden px-2 text-sm md:inline-flex lg:px-3.5',
                 })
               )}
             >
@@ -32,8 +32,26 @@ export default function SiteHeader() {
             </a>
           ))}
           <Link
+            route="guest.track"
+            className={cn(
+              buttonVariants({
+                variant: 'ghost',
+                className: 'px-3.5 text-sm font-semibold md:px-2 md:font-medium lg:px-3.5',
+              })
+            )}
+          >
+            <span>
+              Lacak<span className="hidden md:inline"> Pesanan</span>
+            </span>
+          </Link>
+          <Link
             route="session.create"
-            className={cn(buttonVariants({ variant: 'ghost', className: 'px-3 text-sm sm:px-4' }))}
+            className={cn(
+              buttonVariants({
+                variant: 'ghost',
+                className: 'hidden px-2 text-sm md:inline-flex lg:px-3.5',
+              })
+            )}
           >
             Masuk
           </Link>
@@ -42,7 +60,7 @@ export default function SiteHeader() {
             className={cn(
               buttonVariants({
                 variant: 'inverse',
-                className: 'hidden px-5 text-sm sm:inline-flex',
+                className: 'hidden px-5 text-sm md:inline-flex',
               })
             )}
           >

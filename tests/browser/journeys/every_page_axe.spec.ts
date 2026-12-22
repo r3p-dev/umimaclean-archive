@@ -95,6 +95,7 @@ test.group('Accessibility: axe on every page (NFR-2)', (group) => {
       '/masuk',
       '/staf/masuk',
       '/daftar',
+      '/lacak',
       '/lupa-kata-sandi',
       '/_preview/404',
       '/_preview/500',

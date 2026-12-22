@@ -134,6 +134,11 @@ export default function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link route="guest.track" className={LINK}>
+                  Lacak pesanan
+                </Link>
+              </li>
+              <li>
                 <Link route="session.createStaff" className={LINK}>
                   Masuk tim Umima
                 </Link>

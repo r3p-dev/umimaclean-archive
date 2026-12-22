@@ -68,9 +68,9 @@ export default function Login() {
           </Link>
         </p>
         <p>
-          Staf atau owner?{' '}
-          <Link route="session.createStaff" className="font-semibold text-primary hover:underline">
-            Masuk di sini
+          Pesan di toko?{' '}
+          <Link route="guest.track" className="font-semibold text-primary hover:underline">
+            Lacak pesanan
           </Link>
         </p>
       </div>

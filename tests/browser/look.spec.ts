@@ -11,6 +11,7 @@ const PUBLIC_PAGES = [
   '/masuk',
   '/staf/masuk',
   '/daftar',
+  '/lacak',
   '/lupa-kata-sandi',
   '/_preview/alur',
   '/_preview/cetak',
