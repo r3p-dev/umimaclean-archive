@@ -1534,3 +1534,23 @@ In `stop11-fix1-2` and `stop11-fix1-3`, the only failures were `EEXIST` on stale
 - `tmp/evidence/M13/screenshots/staff-pickup-queue-360.png` — 360 px pickup queue without OSRM: straight-line estimates `±8,6 km` / `±21 mnt` and `±0 m` / `±1 mnt` per row.
 - `tmp/evidence/M13/screenshots/staff-pickup-skipped-360.png` — 360 px pickup queue with faked OSRM table: `8,6 km` / `21 mnt` (no `"±"`).
 - `tmp/evidence/M13/screenshots/staff-home-360.png` — 360 px Beranda band (before queue plan is cached, so shows the waiting count; once cached, `stopMeta` appends `distanceMeters` and `estimatedMinutes` with `"±"` when estimated).
+
+---
+
+## Stop 11 fix2: Distinct trip map markers (shape, not only colour)
+
+Final small fix closing the staff area (one line added to **D159** in `docs/ARCHITECTURE.md` §7):
+
+- `inertia/lib/map/area_map.ts` — `drawTripRoute` now keeps only the origin in the `trip-points` circle layer (`primary` fill with white ring, `circle-stroke-width: 3`) and renders the destination as a 34 px filled map-pin MapLibre `Marker` (`text-foreground` with white outline, bottom-anchored, `aria-hidden="true"`). Returns a cleanup function that removes the marker and unsubscribes `load`.
+- `inertia/components/organisms/trip_route_map.tsx` — calls the cleanup function on unmount/redraw and adds `"Titik biru: posisi kamu. Pin: tujuan."` beneath the map frame. Applies everywhere `TripRouteMap` is used (pickup and delivery).
+
+### Verification
+
+| Criterion | Status | Log |
+| --- | --- | --- |
+| `eslint`, `typecheck`, `staff_trips_flow.spec.ts` (2/2) | PASS | `tmp/evidence/M13/logs/stop11-fix2.log` |
+
+### Screenshots (Stop 11 fix2)
+
+- `tmp/evidence/M13/screenshots/staff-pickup-active-360.png` — 360 px active pickup showing `TripRouteMap` with the `"Titik biru: posisi kamu. Pin: tujuan."` caption beneath the map frame (tiles are blank in the headless test environment without a running tile server).
+- `tmp/evidence/M13/screenshots/staff-delivery-active-360.png` — 360 px active delivery showing the same `TripRouteMap` component and caption.
