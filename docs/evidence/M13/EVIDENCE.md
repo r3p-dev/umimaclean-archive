@@ -1270,7 +1270,7 @@ All in `tmp/evidence/M13/screenshots/`, prefix `m13-stop8-`. Data: one late pick
 
 - Band button reads "Buka antrean jemput" (or "Buka tugas", "Buka proses") and opens the page instead of the board's "Mulai jemput": starting a trip from Beranda would be new behavior. The band has no distance ("1,4 km"): the cached plan stores travel time only.
 - "Sedang berjalan" keeps "Buka" on every trip row (the board shows none on another staff member's trip) so the existing link to the active trip stays; the workshop row ("Cuci 3 barang · menunggu foto bukti") is left out (owner decision).
-- Sidebar "Keluar": the board's light red has no token on the dark block; the icon is red and the word uses the sidebar color.
+- Sidebar "Keluar": the board's light red has no token on the dark block; the icon is red and the word uses the sidebar color (changed in fix1, D154: both `text-red-300`).
 - Menu sheet has no visible close button, as the board; Escape and the overlay close it.
 - Riwayat shows the status chip of the step (for example "Barang Kami Terima") instead of the board's short outcome words, except "Dilewati"; the note of an event follows the time in the meta line. The old read-only lock note is gone (not on the board).
 - Phone Profil sub-sections show only the section with a back link (D150) where the board keeps the panel above it.
@@ -1283,3 +1283,55 @@ All in `tmp/evidence/M13/screenshots/`, prefix `m13-stop8-`. Data: one late pick
 - The band's details appear only after the staff member opened the queue in the last 5 minutes (the plan cache); otherwise it shows the count.
 - Riwayat tells a departure from an arrival by the event note (an arrival has one).
 - The development database keeps its old orders until `node ace migration:fresh --seed`; old upload files are not removed by that command.
+
+## Stop 8 fix1: demo staff, sidebar "Keluar", axe timeout
+
+Date: 2026-12-22. Decision: D154. Owner requests after Stop 8: exactly two demo staff accounts (Staf 1 active, Staf nonaktif deactivated; Staf 2 0813-8765-4321 removed); "Keluar" in the dark sidebar in `text-red-300` (icon and word); 90 s for the one axe "staff pages" test. The order seeder needed no change: it already used only Staf 1 (0813-1234-5678) as trip holder.
+
+| Criterion | Status | Command | Excerpt (≤20 lines) |
+| --- | --- | --- | --- |
+| Seeder on a fresh database, twice: two staff (one active, one deactivated), no Staf 2, customers and orders unchanged, demo trips held by Staf 1, banner says "Staf nonaktif" | PASS | `node scripts/evidence_run.ts M13 stop8-fix1-seed-2 -- sh <scratch>/seedcheck.sh` (throwaway database `umimaclean_seedcheck` and `tmp/seedcheck-uploads`, both removed at the end; an earlier run, `stop8-fix1-seed`, seeded twice the same way but stopped on a wrong column name in the check query) | see below |
+| STAFF-16 history test with its own second staff member | PASS | `node scripts/evidence_run.ts M13 stop8-fix1-history -- node ace test functional --files tests/functional/staff_accounts_and_history.spec.ts` | `Tests  3 passed (3)` |
+| Full check and knip (includes `every_page_axe` with the 90 s staff test) | lint, typecheck PASS; test 532 of 533, the failure passed on rerun; knip PASS | `node scripts/evidence_run.ts M13 stop8-fix1-check -- sh -c 'npm run check && npm run knip'`, then `node scripts/evidence_run.ts M13 stop8-fix1-rerun -- sh -c 'node ace test browser --files account_ui_flow.spec.ts && npm run knip'` | see below |
+
+`stop8-fix1-seed-2` (end of the second seed run):
+
+```text
+Staf nonaktif           : +62 878 1234 5670 / password123 (dinonaktifkan)
+Walk-in                 : +62 812 3456 7890 (belum daftar)
+================================================================
+❯ completed database/seeders/main/index_seeder
+   full_name    |     phone     |   role   | is_active | orders 
+----------------+---------------+----------+-----------+--------
+ Budi Santoso   | 6281298765432 | admin    | t         |      0
+ Siti Rahmawati | 6281312345678 | staff    | t         |      0
+ Rina Wulandari | 6282111223344 | customer | t         |     11
+ Dimas Prasetyo | 6285299887766 | customer | t         |      0
+ Eko Wahyudi    | 6287812345670 | staff    | f         |      0
+ Tamu Walk-in   | 6281234567890 | customer | f         |      1
+(6 rows)
+
+ orders | statuses 
+--------+----------
+     12 |       11
+(1 row)
+```
+
+The trip-holder query that followed printed one row, `Siti Rahmawati`. Both runs printed the same banner (Pemilik, Staf 1, Pelanggan (semua status), Pelanggan baru, Staf nonaktif, Walk-in) and the second added no rows. `git status` showed no change to `database/schema.ts` after `prettier --write`.
+
+`stop8-fix1-check`: `ok   lint (57s)`, `ok   typecheck (21s)`, `Tests  532 passed, 1 failed (533)`. The failure was `account_ui_flow` › "the edit, phone and password pages look the same for every role (D108)" with `Error: Test timeout` (three roles, three pages each, under the load of the full suite). That file is not touched by this fix; it passed alone in `stop8-fix1-rerun`: `Tests  3 passed (3)`, then knip:
+
+```text
+Configuration hints (2)
+database/schema.ts  Remove from knip.json → ignore (no issues)                               
+.css                Compiled extension excluded by knip.json → project (imports not followed)
+
+exit 0
+```
+
+No page layout changed apart from the colour of "Keluar" in the sidebar, so no screenshots were taken for this fix.
+
+### Known limitations (Stop 8 fix1)
+
+- The D108 test in `account_ui_flow` is close to the 60 s default under full-suite load and may time out again; it keeps the default until the owner decides otherwise.
+- A development database seeded before this fix keeps the old Staf 2 account until `node ace migration:fresh --seed`.
