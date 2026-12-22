@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { ItemKindLabel } from '#enums/item_kind_enum'
+import { OrderAddressKind } from '#enums/order_address_kind_enum'
 import { Role } from '#enums/role_enum'
 import { SkipReasonLabel } from '#enums/skip_reason_enum'
 import type { GeoPoint } from '#helpers/geo'
@@ -28,6 +29,28 @@ function itemSummary(order: Order): string {
     .join(', ')
 }
 
+// A trip on its way for the Beranda list: who it is for, who holds it and when it left (the last
+// departure; an arrival is the same status with a note).
+function activeSummary(order: Order | null, queue: TripQueue, userId: number) {
+  if (!order) {
+    return null
+  }
+  const departure = order.events.findLast((event) => event.status === order.status && !event.note)
+  const address = order.addresses.find(
+    (entry) =>
+      entry.kind === (queue === 'pickup' ? OrderAddressKind.PICKUP : OrderAddressKind.DELIVERY)
+  )
+  return {
+    orderId: order.id,
+    orderNumber: order.number(),
+    status: order.status,
+    recipientName: address?.recipientName ?? 'Pelanggan',
+    holderName: order.tripStaff?.fullName ?? 'Staf',
+    isHeldByMe: order.tripStaffId === userId,
+    departedAt: departure ? departure.createdAt.setZone(ZONE).toFormat('HH.mm') : null,
+  }
+}
+
 @inject()
 export default class TripsController {
   constructor(
@@ -36,26 +59,33 @@ export default class TripsController {
   ) {}
 
   async home({ auth, inertia }: HttpContext) {
-    const summary = await this.trips.getStaffHomeSummary(auth.user!)
+    const user = auth.user!
+    const summary = await this.trips.getStaffHomeSummary(user)
+    const queue =
+      summary.nextAction?.kind === 'pickup_queue'
+        ? 'pickup'
+        : summary.nextAction?.kind === 'delivery_queue'
+          ? 'delivery'
+          : null
+    const first = queue ? await this.trips.cachedFirstStop(user, queue) : null
+
     return inertia.render('staff/dashboard', {
       counts: summary.counts,
-      activePickup: summary.activePickup
-        ? {
-            orderId: summary.activePickup.id,
-            orderNumber: summary.activePickup.number(),
-            holderName: summary.activePickup.tripStaff?.fullName ?? 'Staf',
-            isHeldByMe: summary.activePickup.tripStaffId === auth.user!.id,
-          }
-        : null,
-      activeDelivery: summary.activeDelivery
-        ? {
-            orderId: summary.activeDelivery.id,
-            orderNumber: summary.activeDelivery.number(),
-            holderName: summary.activeDelivery.tripStaff?.fullName ?? 'Staf',
-            isHeldByMe: summary.activeDelivery.tripStaffId === auth.user!.id,
-          }
-        : null,
+      activePickup: activeSummary(summary.activePickup, 'pickup', user.id),
+      activeDelivery: activeSummary(summary.activeDelivery, 'delivery', user.id),
       nextAction: summary.nextAction,
+      // The band's details, from the plan the queue page cached (STAFF-6, D153).
+      nextStop: first
+        ? {
+            recipientName: first.stop.address.recipientName,
+            kecamatan: first.stop.address.kecamatan,
+            blockLabel: first.block.label,
+            estimatedMinutes:
+              first.stop.estimatedSecondsFromPrevious !== null
+                ? Math.max(1, Math.round(first.stop.estimatedSecondsFromPrevious / 60))
+                : null,
+          }
+        : null,
     })
   }
 

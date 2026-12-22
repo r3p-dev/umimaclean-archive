@@ -137,7 +137,7 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
     await page.waitForURL('**/staf')
 
     // 1. Staff home (/staf)
-    await page.getByText('Tugas Berikutnya').waitFor({ state: 'visible' })
+    await page.getByText('Tugas berikutnya').waitFor({ state: 'visible' })
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height })
       await saveScreenshot(page, `staff-home-${vp.name}.png`)

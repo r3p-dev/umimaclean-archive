@@ -1265,8 +1265,10 @@ export default class OrderService {
       status: OrderStatus
       statusLabel: string
       note: string | null
+      customerName: string
+      itemCount: number
+      returnMethod: ReturnMethod
       createdAtIso: string
-      dayKey: string
       dayLabel: string
       timeLabel: string
     }[]
@@ -1280,13 +1282,17 @@ export default class OrderService {
     const events = await OrderEvent.query()
       .where('actor_id', actorId)
       .where('created_at', '>=', since)
-      .preload('order')
+      .preload('order', (order) => order.preload('user').preload('items'))
       .orderBy('created_at', 'desc')
       .orderBy('id', 'desc')
 
+    const today = DateTime.now().setZone('Asia/Jakarta').startOf('day')
     return events.map((event) => {
       const jakarta = event.createdAt.setZone('Asia/Jakarta')
       const source = event.order.source as OrderSource
+      const daysAgo = today.diff(jakarta.startOf('day'), 'days').days
+      // Inspected items once there are any, the declared ones before that.
+      const inspected = event.order.items.filter((item) => item.phase === OrderItemPhase.INSPECTED)
       return {
         id: event.id,
         orderId: event.orderId,
@@ -1296,9 +1302,16 @@ export default class OrderService {
         status: event.status as OrderStatus,
         statusLabel: OrderStatusLabel[event.status as OrderStatus],
         note: event.note,
+        customerName: event.order.customerName(),
+        itemCount: inspected.length || event.order.items.length,
+        returnMethod: event.order.returnMethod as ReturnMethod,
         createdAtIso: event.createdAt.toISO() ?? '',
-        dayKey: jakarta.toISODate() ?? '',
-        dayLabel: jakarta.setLocale('id').toFormat('cccc, d LLL yyyy'),
+        dayLabel:
+          daysAgo === 0
+            ? 'Hari ini'
+            : daysAgo === 1
+              ? 'Kemarin'
+              : jakarta.setLocale('id').toFormat('d LLL'),
         timeLabel: jakarta.toFormat('HH.mm'),
       }
     })

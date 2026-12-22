@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
-import { IconHistory, IconLock } from '@tabler/icons-react'
+import { IconHistory } from '@tabler/icons-react'
 import type { OrderSource } from '#enums/order_source_enum'
 import type { OrderStatus } from '#enums/order_status_enum'
+import type { ReturnMethod } from '#enums/return_method_enum'
 import OrderStatusBadge from '~/components/atoms/order_status_badge'
-import StaffTopBar from '~/components/organisms/staff_top_bar'
+import QueueRow, { QUEUE_LIST } from '~/components/organisms/queue_row'
 import StaffLayout from '~/components/templates/staff_layout'
-import { Badge } from '~/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty'
+import { STAFF_PAGE } from '~/lib/ui/page_container'
 
 export type StaffHistoryEntry = {
   id: number
@@ -18,79 +19,98 @@ export type StaffHistoryEntry = {
   status: OrderStatus
   statusLabel: string
   note: string | null
+  customerName: string
+  itemCount: number
+  returnMethod: ReturnMethod
   createdAtIso: string
-  dayKey: string
   dayLabel: string
   timeLabel: string
 }
 
-function groupByDay(entries: StaffHistoryEntry[]) {
-  const groups: { dayKey: string; dayLabel: string; items: StaffHistoryEntry[] }[] = []
-  for (const entry of entries) {
-    const existing = groups.find((group) => group.dayKey === entry.dayKey)
-    if (existing) {
-      existing.items.push(entry)
-    } else {
-      groups.push({ dayKey: entry.dayKey, dayLabel: entry.dayLabel, items: [entry] })
-    }
-  }
-  return groups
+// A skip returns the order to its queue with the reason as the event's note (STAFF-5).
+function isSkip(entry: StaffHistoryEntry) {
+  return entry.note?.startsWith('Dilewati') ?? false
 }
 
-export default function StaffHistory({ entries }: { entries: StaffHistoryEntry[] }) {
-  const days = groupByDay(entries)
+// What the staff member did, read from the status the event moved the order to. During a trip the
+// first event of the status is the departure, a second one with a note is the arrival (STAFF-4).
+function entryTitle(entry: StaffHistoryEntry) {
+  const name = entry.customerName
+  const items = `${entry.itemCount} barang`
+  if (isSkip(entry)) {
+    return entry.status === 'awaiting_pickup' ? `Lewati jemput ${name}` : `Lewati antar ke ${name}`
+  }
+  switch (entry.status) {
+    case 'courier_en_route':
+      return entry.note ? `Tiba di ${name}` : `Berangkat jemput ${name}`
+    case 'picked_up':
+      return `Jemput ${name}`
+    case 'in_inspection':
+      return entry.orderSource === 'walk_in' ? 'Transaksi di toko' : `Mulai periksa ${items}`
+    case 'awaiting_payment':
+      return `Periksa ${items}`
+    case 'in_cleaning':
+      return 'Terima pembayaran'
+    case 'ready_for_delivery':
+    case 'ready_for_collection':
+      return `Cuci ${items}`
+    case 'in_delivery':
+      return entry.note ? `Tiba di ${name}` : `Berangkat antar ke ${name}`
+    case 'completed':
+      return entry.returnMethod === 'store' ? `Serahkan ke ${name}` : `Antar ke ${name}`
+    case 'cancelled':
+      return `Batalkan pesanan ${name}`
+    default:
+      return entry.statusLabel
+  }
+}
 
+// STAFF-16: the staff member's own work of the last 7 days, newest first.
+export default function StaffHistory({ entries }: { entries: StaffHistoryEntry[] }) {
   return (
     <>
       <Head title="Riwayat Kerja" />
-      <StaffTopBar title="Riwayat Kerja" />
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-        <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-          <span>Pekerjaan Anda selama 7 hari terakhir</span>
-          <span className="font-mono font-medium">{entries.length} catatan</span>
+      <div className={STAFF_PAGE}>
+        <div>
+          <h1 className="text-3xl leading-tight font-bold tracking-tight lg:text-5xl">
+            Riwayat kerja
+          </h1>
+          <p className="text-sm text-muted-foreground">Pekerjaanmu 7 hari terakhir</p>
         </div>
 
-        {days.length === 0 ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
-              <IconHistory aria-hidden="true" className="size-8 text-muted-foreground/60" />
-              <p>Belum ada catatan pekerjaan dalam 7 hari terakhir.</p>
-            </CardContent>
-          </Card>
+        {entries.length === 0 ? (
+          <Empty className="bg-card">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <IconHistory aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>
+                <h2>Belum ada pekerjaan</h2>
+              </EmptyTitle>
+              <EmptyDescription>Pekerjaanmu 7 hari terakhir akan muncul di sini.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
-          days.map((group) => (
-            <Card key={group.dayKey}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">{group.dayLabel}</CardTitle>
-              </CardHeader>
-              <CardContent className="divide-y divide-border p-0">
-                {group.items.map((entry) => (
-                  <div key={entry.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-semibold">{entry.orderNumber}</span>
-                        <OrderStatusBadge status={entry.status} />
-                        <Badge variant="outline">{entry.orderSourceLabel}</Badge>
-                      </div>
-                      {entry.note && (
-                        <p className="mt-1 text-xs text-muted-foreground">{entry.note}</p>
-                      )}
-                    </div>
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                      {entry.timeLabel}
-                    </span>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ))
+          <ul className={QUEUE_LIST}>
+            {entries.map((entry) => (
+              <QueueRow
+                key={entry.id}
+                title={entryTitle(entry)}
+                number={entry.orderNumber}
+                meta={[`${entry.dayLabel} ${entry.timeLabel}`, entry.note]
+                  .filter(Boolean)
+                  .join(' · ')}
+                side={
+                  isSkip(entry) ? (
+                    <OrderStatusBadge status={entry.status} label="Dilewati" stage="batal" />
+                  ) : (
+                    <OrderStatusBadge status={entry.status} />
+                  )
+                }
+              />
+            ))}
+          </ul>
         )}
-
-        <p className="flex items-start gap-2 text-xs text-muted-foreground">
-          <IconLock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          Riwayat ini bersifat hanya-baca. Bila ada catatan yang perlu diperbaiki, hubungi pemilik
-          toko.
-        </p>
       </div>
     </>
   )

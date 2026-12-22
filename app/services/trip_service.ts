@@ -159,10 +159,14 @@ export default class TripService {
     const activePickup = await Order.query()
       .where('status', OrderStatus.COURIER_EN_ROUTE)
       .preload('tripStaff')
+      .preload('addresses')
+      .preload('events', (events) => events.orderBy('created_at', 'asc').orderBy('id', 'asc'))
       .first()
     const activeDelivery = await Order.query()
       .where('status', OrderStatus.IN_DELIVERY)
       .preload('tripStaff')
+      .preload('addresses')
+      .preload('events', (events) => events.orderBy('created_at', 'asc').orderBy('id', 'asc'))
       .first()
 
     const counts = {
@@ -198,6 +202,23 @@ export default class TripService {
       activeDelivery,
       nextAction,
     }
+  }
+
+  // The first stop of this staff member's queue plan (STAFF-6) as the queue page last cached it, for
+  // the Beranda band: no route call of its own. Nothing when the plan has expired or that order has
+  // left the queue since.
+  async cachedFirstStop(
+    staff: User,
+    queue: TripQueue
+  ): Promise<{ block: QueueBlock; stop: QueueStopEntry } | null> {
+    const cached = TripService.planCache.get(`${staff.id}:${queue}`)
+    const block = cached && cached.expiresAt > Date.now() ? cached.blocks[0] : undefined
+    const stop = block?.stops[0]
+    if (!block || !stop) {
+      return null
+    }
+    const current = await Order.find(stop.order.id)
+    return current?.status === QUEUE_CONFIG[queue].waitingStatus ? { block, stop } : null
   }
 
   async listQueue(
