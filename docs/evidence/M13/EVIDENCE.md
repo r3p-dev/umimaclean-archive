@@ -1505,3 +1505,32 @@ In `stop11-verify`, the only failure was axe `label: #intake-photos` on `walk_in
 - `tmp/evidence/M13/screenshots/walk-in-pay-qris-360.png` / `1440.png` — Bayar di kasir (QRIS): `QrisPaymentPanel` with rendered QR code, countdown `14:59`, and `"Minta pelanggan scan kode ini. Halaman berpindah sendiri saat pembayaran masuk."`
 - `tmp/evidence/M13/screenshots/walk-in-pay-paid-360.png` — 360 px paid state: `"Pembayaran Lunas"`, `"Cetak struk"`, and `"Transaksi baru"` pills.
 - `tmp/evidence/M13/screenshots/cetak-struk-360.png` — 58 mm thermal receipt unchanged after Stop 11 (from `stop10-verify`).
+
+---
+
+## Stop 11 fix1: Plain-text steppers, automatic lookup, and distance in km
+
+Three owner revisions after Stop 11 (decision **D159** in `docs/ARCHITECTURE.md` §7):
+
+1. **Plain-text item steppers (`inertia/pages/staff/walk_in.tsx`):** replaced `<input type="number">` between `−` and `+` with `<span aria-live="polite" aria-label="Jumlah <kind>" className="w-8 text-center text-lg font-bold tabular-nums">` so browsers render no spinner arrows. Buttons keep their 44 px hit area and labels (`min 0`, `max 20`).
+2. **Automatic customer lookup & no clear button (`inertia/pages/staff/walk_in.tsx`):** removed `"Cari pelanggan"` and `"Bersihkan formulir"`. When the phone field holds a valid complete Indonesian mobile number (`628\d{8,11}`), `staff.walkin.lookup` runs automatically after a 300 ms debounce with `AbortController` cancelling stale requests and a small spinner inside the field. Found shows `"Akun ditemukan: <name>. Alamat utama dipakai jika diantar."` and fills the name; changing the number clears the found state. The `STAFF-15` `localStorage` draft still saves and clears on submit.
+3. **Distance in km next to minutes:** renamed `RoutingService.tableDurations` → `RoutingService.table`, requesting `?annotations=duration,distance` in the same single OSRM call and returning both matrices. `TripService.listQueue` carries `estimatedMetersFromPrevious` and `isEstimate` alongside `estimatedSecondsFromPrevious` (falling back to straight-line estimates marked `"±"` when OSRM is unavailable). Queue rows (`queue.tsx`) and the Beranda band (`dashboard.tsx`) show `"1,4 km · 5 mnt"` (or `"±1,4 km · ±5 mnt"`).
+4. **Tests:** updated `tests/unit/routing_service.spec.ts` (asserts `annotations=duration,distance` and both returned matrices), `tests/unit/trip_service.spec.ts`, `tests/helpers/fake_routing_service.ts`, and `tests/browser/walk_in_flow.spec.ts` (verifies automatic debounced lookup, clearing found state, and plain-text stepper count).
+
+### Verification
+
+| Criterion | Status | Log |
+| --- | --- | --- |
+| `typecheck`, `routing_service.spec.ts`, `trip_service.spec.ts`, `trips.spec.ts`, `walk_in_flow.spec.ts` | PASS | `tmp/evidence/M13/logs/stop11-fix1-2.log` |
+| `staff_trips_flow.spec.ts` (2/2) | PASS | `tmp/evidence/M13/logs/stop11-fix1-3.log` |
+| `staff_journey.spec.ts`, `every_page_axe` (`staff pages`), `lint`, `knip` | PASS | `tmp/evidence/M13/logs/stop11-fix1-4.log` |
+
+In `stop11-fix1-2` and `stop11-fix1-3`, the only failures were `EEXIST` on stale screenshot files from earlier stops; after removing those stale copies, `stop11-fix1-4` exited `0`.
+
+### Screenshots (Stop 11 fix1)
+
+- `tmp/evidence/M13/screenshots/stop11-fix1-walk-in-found-360.png` — 360 px Transaksi baru with a found customer: no `"Cari pelanggan"` or `"Bersihkan formulir"` buttons, green `"Akun ditemukan: Rina Wulandari."` banner, `"Antar ke alamat utama"` / `"Antar ke alamat lain"` pills, plain-text steppers without spinner arrows.
+- `tmp/evidence/M13/screenshots/walk-in-form-360.png` — 360 px empty Transaksi baru form with plain-text steppers.
+- `tmp/evidence/M13/screenshots/staff-pickup-queue-360.png` — 360 px pickup queue without OSRM: straight-line estimates `±8,6 km` / `±21 mnt` and `±0 m` / `±1 mnt` per row.
+- `tmp/evidence/M13/screenshots/staff-pickup-skipped-360.png` — 360 px pickup queue with faked OSRM table: `8,6 km` / `21 mnt` (no `"±"`).
+- `tmp/evidence/M13/screenshots/staff-home-360.png` — 360 px Beranda band (before queue plan is cached, so shows the waiting count; once cached, `stopMeta` appends `distanceMeters` and `estimatedMinutes` with `"±"` when estimated).
