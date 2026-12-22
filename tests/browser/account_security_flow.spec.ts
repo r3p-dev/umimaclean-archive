@@ -83,9 +83,8 @@ test.group('Account security in the browser (ACC-4, ACC-5, CUST-13)', (group) =>
       await current.page.getByRole('button', { name: 'Keluar dari perangkat lain' }).count(),
       0
     )
-    // The password has its own page, opened from Ubah profil (D151).
-    await current.page.getByRole('link', { name: 'Ubah' }).click()
-    await current.page.getByRole('link', { name: 'Kata sandi' }).click()
+    // The password has its own page, an item of the account panel (D151, D153).
+    await current.page.getByRole('link', { name: /Kata sandi/ }).click()
     await current.page.waitForURL('**/staf/profil/kata-sandi')
     await current.page.locator('input[name="currentPassword"]').fill('password123')
     await current.page.locator('input[name="password"]').fill('newpassword456')
@@ -167,7 +166,7 @@ test.group('Account security in the browser (ACC-4, ACC-5, CUST-13)', (group) =>
     )
 
     await current.page.goto('/staf/profil')
-    await current.page.getByRole('link', { name: 'Ubah' }).click()
+    await current.page.getByRole('link', { name: /Data diri/ }).click()
     await current.page.waitForURL('**/staf/profil/ubah')
     await current.page.getByRole('link', { name: 'Ganti nomor WhatsApp' }).click()
     await current.page.waitForURL('**/staf/profil/nomor')
@@ -183,7 +182,7 @@ test.group('Account security in the browser (ACC-4, ACC-5, CUST-13)', (group) =>
     }
     await current.page.getByRole('button', { name: 'Verifikasi & Ganti Nomor' }).click()
     await current.page.waitForURL('**/staf/profil')
-    await current.page.getByText('+62 812 0000 0598').waitFor()
+    await current.page.getByText('Staf · 0812-0000-0598').waitFor()
 
     await current.context.close()
   })

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
 import { IconArrowDownLeft, IconArrowUpRight, IconWashMachine } from '@tabler/icons-react'
-import StaffTopBar from '~/components/organisms/staff_top_bar'
+import { StaffPageTitle } from '~/components/organisms/staff_top_bar'
 import StaffLayout from '~/components/templates/staff_layout'
 
 // Development-only preview of the staff template (routes under /_preview); the staff home in M2 replaces it.
@@ -15,7 +15,7 @@ export default function StaffTemplatePreview() {
   return (
     <>
       <Head title="Pratinjau template staf" />
-      <StaffTopBar title="Beranda" meta="Pratinjau" />
+      <StaffPageTitle title="Beranda" meta="Pratinjau" />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-5 py-6">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Selamat datang</h2>

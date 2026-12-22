@@ -60,8 +60,15 @@ export default function AccountLayout<Key extends string>({
               </span>
               {user && (
                 <span className="text-sm text-muted-foreground">
-                  {formatPhoneDisplay(user.phone)}
-                  {user.createdAt && ` · sejak ${MONTH_YEAR.format(new Date(user.createdAt))}`}
+                  {user.role === 'customer' ? (
+                    <>
+                      {formatPhoneDisplay(user.phone)}
+                      {user.createdAt && ` · sejak ${MONTH_YEAR.format(new Date(user.createdAt))}`}
+                    </>
+                  ) : (
+                    // Staff see their role instead of the date they joined (D153).
+                    `Staf · ${formatPhoneDisplay(user.phone)}`
+                  )}
                 </span>
               )}
             </span>

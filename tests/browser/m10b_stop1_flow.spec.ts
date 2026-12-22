@@ -117,16 +117,23 @@ test.group('M10b Stop 1 Browser Flow (OWN-8, OWN-10, STAFF-16)', (group) => {
     await page.getByRole('button', { name: 'Masuk' }).click()
     await page.waitForURL('**/staf')
 
-    // Mobile: open docked menu sheet, toggle map app, navigate to /staf/riwayat
+    // STAFF-7: the map app is chosen in Profil and saved on choice.
+    await page.goto('/staf/profil?bagian=peta')
+    const waze = page.getByRole('radio', { name: 'Waze' })
+    await waze.click()
+    assert.equal(await waze.getAttribute('aria-checked'), 'true')
+    assert.equal(await page.evaluate("window.localStorage.getItem('umima_staff_nav_app')"), 'waze')
+    await page.goto('/staf')
+
+    // Mobile: open the docked menu sheet and navigate to /staf/riwayat
     await page.setViewportSize({ width: 360, height: 780 })
     const menuTrigger = page.getByRole('button', { name: /Menu/ })
     assert.equal(await menuTrigger.getAttribute('aria-expanded'), 'false')
     await menuTrigger.click()
     assert.equal(await menuTrigger.getAttribute('aria-expanded'), 'true')
 
-    const sheet = page.getByRole('dialog', { name: 'Menu Staf' })
+    const sheet = page.getByRole('dialog', { name: 'Menu staf' })
     await sheet.waitFor({ state: 'visible' })
-    await sheet.getByRole('button', { name: 'Waze' }).click()
 
     const axeSheet = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

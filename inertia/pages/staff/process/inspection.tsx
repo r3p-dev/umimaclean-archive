@@ -11,7 +11,7 @@ import {
 import { urlFor } from '~/client'
 import OrderStatusBadge from '~/components/atoms/order_status_badge'
 import LiveConnectionNotice from '~/components/molecules/live_connection_notice'
-import StaffTopBar from '~/components/organisms/staff_top_bar'
+import { StaffPageTitle } from '~/components/organisms/staff_top_bar'
 import StaffLayout from '~/components/templates/staff_layout'
 import { Badge } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -294,7 +294,7 @@ export default function WorkshopInspection({
   return (
     <>
       <Head title={`Periksa ${order.number}`} />
-      <StaffTopBar title={`Periksa ${order.number}`} meta={order.customerName} />
+      <StaffPageTitle title={`Periksa ${order.number}`} meta={order.customerName} />
 
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pt-4 pb-10">
         <LiveConnectionNotice

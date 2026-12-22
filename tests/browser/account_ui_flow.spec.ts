@@ -29,8 +29,9 @@ async function axeViolations(page: Page) {
 }
 
 function signOutButton(page: Page, role: Role) {
+  // Customers and staff have the account panel (D150, D153); the owner still has the "Akun" card.
   const place =
-    role === Role.CUSTOMER
+    role !== Role.ADMIN
       ? page.getByRole('complementary', { name: 'Akun' })
       : page.locator('[data-slot="card"]', { hasText: 'Keluar dari akun ini' })
   return place.getByRole('button', { name: 'Keluar' })
@@ -46,7 +47,7 @@ test.group('Signing out and dashboard cards (D107)', (group) => {
     return testUtils.db().wrapInGlobalTransaction()
   })
 
-  test('every role signs out from its Profil page: customers in the account panel, staff in the "Akun" card', async ({
+  test('every role signs out from its Profil page: customers and staff in the account panel, the owner in the "Akun" card', async ({
     visit,
     browserContext,
     assert,
@@ -86,8 +87,8 @@ test.group('Signing out and dashboard cards (D107)', (group) => {
           assert.isTrue(isBeside || isBelow, `name and Ubah overlap at ${viewport.name}px`)
         }
         await signOutButton(page, profile.role).waitFor()
-        // On a phone a customer's /profil is only the menu, so no section is the current one (D151).
-        if (profile.role === Role.CUSTOMER) {
+        // On a phone /profil is only the menu, so no section is the current one (D151).
+        if (profile.role !== Role.ADMIN) {
           const current = page.getByRole('navigation', { name: 'Pengaturan akun' })
           assert.equal(
             await current.locator('[aria-current="page"]').count(),
@@ -97,7 +98,10 @@ test.group('Signing out and dashboard cards (D107)', (group) => {
         // Staff and owner also find it at the bottom of the desktop side nav.
         if (profile.role !== Role.CUSTOMER && viewport.width >= 1024) {
           assert.equal(
-            await page.locator('aside').getByRole('button', { name: 'Keluar' }).count(),
+            await page
+              .locator('aside:not([aria-label="Akun"])')
+              .getByRole('button', { name: 'Keluar' })
+              .count(),
             1
           )
         }
@@ -152,15 +156,9 @@ test.group('Signing out and dashboard cards (D107)', (group) => {
     }
   })
 
-  test('the staff queue and the owner summary use the same stat card', async ({
-    visit,
-    browserContext,
-    assert,
-  }) => {
-    for (const [role, path, name] of [
-      [Role.STAFF, '/staf', 'staf'],
-      [Role.ADMIN, '/admin', 'owner'],
-    ] as const) {
+  // The staff Beranda has its own count tiles since D153.
+  test('the owner summary uses the stat card', async ({ visit, browserContext, assert }) => {
+    for (const [role, path, name] of [[Role.ADMIN, '/admin', 'owner']] as const) {
       const user = await User.query().where('role', role).firstOrFail()
       await browserContext.clearCookies()
       await browserContext.loginAs(user)

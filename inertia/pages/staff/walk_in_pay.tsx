@@ -5,7 +5,7 @@ import { IconArrowLeft, IconCash, IconCheck, IconPlus, IconPrinter } from '@tabl
 import { urlFor } from '~/client'
 import Note from '~/components/atoms/note'
 import QrisPaymentPanel from '~/components/molecules/qris_payment_panel'
-import StaffTopBar from '~/components/organisms/staff_top_bar'
+import { StaffPageTitle } from '~/components/organisms/staff_top_bar'
 import StaffLayout from '~/components/templates/staff_layout'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
@@ -91,7 +91,7 @@ export default function WalkInPay({
   return (
     <StaffLayout active="transaksi">
       <Head title={`Bayar Walk-in ${order.number}`} />
-      <StaffTopBar title={`Pembayaran ${order.number}`} meta={order.customerName} />
+      <StaffPageTitle title={`Pembayaran ${order.number}`} meta={order.customerName} />
 
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-4 pb-8">
         <div>

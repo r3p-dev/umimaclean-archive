@@ -14,7 +14,7 @@ import {
 import { urlFor } from '~/client'
 import Note from '~/components/atoms/note'
 import LiveConnectionNotice from '~/components/molecules/live_connection_notice'
-import StaffTopBar from '~/components/organisms/staff_top_bar'
+import { StaffPageTitle } from '~/components/organisms/staff_top_bar'
 import StaffLayout from '~/components/templates/staff_layout'
 import { Badge } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -153,7 +153,7 @@ export default function StaffTripQueue({
   return (
     <>
       <Head title={title} />
-      <StaffTopBar title={isPickup ? 'Jemput' : 'Antar'} meta={`${totalStops} menunggu`} />
+      <StaffPageTitle title={isPickup ? 'Jemput' : 'Antar'} meta={`${totalStops} menunggu`} />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-5 py-5 pb-24 sm:pb-8">
         <LiveConnectionNotice isDisconnected={live.isDisconnected} />
         <div className="flex flex-wrap items-center justify-between gap-3">

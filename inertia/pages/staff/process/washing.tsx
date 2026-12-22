@@ -4,7 +4,7 @@ import { Link } from '@adonisjs/inertia/react'
 import { IconArrowLeft, IconCamera, IconWashMachine } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import OrderStatusBadge from '~/components/atoms/order_status_badge'
-import StaffTopBar from '~/components/organisms/staff_top_bar'
+import { StaffPageTitle } from '~/components/organisms/staff_top_bar'
 import StaffLayout from '~/components/templates/staff_layout'
 import { Badge } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -71,7 +71,7 @@ export default function WorkshopWashing({ order, items, billTotal }: Props) {
   return (
     <>
       <Head title={`Cuci ${order.number}`} />
-      <StaffTopBar title={`Cuci ${order.number}`} meta={order.customerName} />
+      <StaffPageTitle title={`Cuci ${order.number}`} meta={order.customerName} />
 
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pt-4 pb-10">
         <div>

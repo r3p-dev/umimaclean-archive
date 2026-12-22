@@ -1,6 +1,6 @@
 # Staff
 
-3–4 people, all equal: every staff member does courier trips and shop work, sees the same queues, and has their own account. Staff screens are designed for a phone. On a phone, navigation is a **menu sheet** docked at the bottom of every staff screen: tapping it opens the full menu (**Beranda, Jemput, Proses, Antar, Walk-in, Riwayat, Profil**, the map-app preference and **Keluar**), and choosing an item closes it. On a wide screen the same items sit in a sidebar. The owner can use every staff screen too.
+3–4 people, all equal: every staff member does courier trips and shop work, sees the same queues, and has their own account. Staff screens are designed for a phone. On a phone, navigation is a **menu sheet** docked at the bottom of every staff screen: tapping it opens the full menu (**Beranda, Jemput, Proses, Antar, Transaksi baru, Riwayat, Profil** and **Keluar**), and choosing an item closes it. On a wide screen the same items sit in a sidebar. The owner can use every staff screen too.
 
 ---
 
@@ -19,7 +19,7 @@
   - **skip** with a reason from STAFF-5 and an optional note → back to `awaiting_pickup` / `ready_for_delivery`; the reason appears on the timeline.
 - **STAFF-5** Skip reasons: "Pelanggan tidak bisa dihubungi (±15 menit)", "Pelanggan tidak ada di lokasi", "Jalan ditutup / masalah rute", "Lokasi tidak bisa diakses", "Kendaraan bermasalah", "Lainnya".
 - **STAFF-6** **Queue order**: the pickup queue keeps its blocks (overdue dates first, then each date and slot in order) and orders the stops inside each block nearest first by road travel time (OSRM, motorbike profile, no toll roads); the delivery queue is nearest first as a whole. Stops skipped today go last. **Each staff member sees the queue ordered from their own position** when their device shares GPS, otherwise from the shop; a staff member's plan is recomputed only when a stop is finished or skipped or the queue's orders change. Without OSRM, the scheduled order is shown with "Urutan belum dioptimasi".
-- **STAFF-7** The **active trip** shows a map with the route line and distance/ETA, call and WhatsApp buttons for the recipient, the order's note, the declared items (pickup) or inspected items (delivery), and a button that opens navigation in **Google Maps or Waze** (the choice is remembered on the device). Without OSRM, distance and time are estimates marked "±".
+- **STAFF-7** The **active trip** shows a map with the route line and distance/ETA, call and WhatsApp buttons for the recipient, the order's note, the declared items (pickup) or inspected items (delivery), and a button that opens navigation in **Google Maps or Waze** (the choice is remembered on the device and changed in **Profil → Aplikasi peta**; the active trip shows the line "Mau pakai Waze? Ganti di Profil → Aplikasi peta.", naming the other app). Without OSRM, distance and time are estimates marked "±".
 
 ## 3. Workshop
 
@@ -37,7 +37,7 @@
 
 ## 5. History and profile
 
-- **STAFF-16** **History** (`/staf/riwayat`): the staff member's own work of the last 7 days. **Profile** (`/staf/profil`, `/staf/profil/ubah`, `/staf/profil/nomor`, `/staf/profil/kata-sandi`): name, phone and password on the same pages as customers (ACC-6). History, profile, the map-app preference and sign-out are reached from the menu sheet (there is no separate More page).
+- **STAFF-16** **History** (`/staf/riwayat`): the staff member's own work of the last 7 days. **Profile** (`/staf/profil`, `/staf/profil/ubah`, `/staf/profil/nomor`, `/staf/profil/kata-sandi`): name, phone and password on the same pages as customers (ACC-6). Profile also holds the map-app preference (**Aplikasi peta**, STAFF-7). History, profile and sign-out are reached from the menu sheet (there is no separate More page).
 
 ## 6. Pages
 

@@ -14,7 +14,7 @@ import {
 } from '@tabler/icons-react'
 import { urlFor } from '~/client'
 import Note from '~/components/atoms/note'
-import StaffTopBar from '~/components/organisms/staff_top_bar'
+import { StaffPageTitle } from '~/components/organisms/staff_top_bar'
 import TripRouteMap from '~/components/organisms/trip_route_map'
 import StaffLayout from '~/components/templates/staff_layout'
 import { usePreferredNavApp } from '~/lib/staff/map_app'
@@ -199,7 +199,7 @@ export default function StaffActiveTrip({ queue, tilesUrl, devWarning, skipReaso
     return (
       <>
         <Head title={isPickup ? 'Tugas Jemput' : 'Tugas Antar'} />
-        <StaffTopBar title={isPickup ? 'Tugas Jemput' : 'Tugas Antar'} />
+        <StaffPageTitle title={isPickup ? 'Tugas Jemput' : 'Tugas Antar'} />
         <div className="mx-auto flex w-full max-w-2xl flex-col items-center justify-center gap-4 px-5 py-16 text-center">
           <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <IconRoute className="size-6" />
@@ -225,7 +225,7 @@ export default function StaffActiveTrip({ queue, tilesUrl, devWarning, skipReaso
   return (
     <>
       <Head title={`${trip.orderNumber} · ${isPickup ? 'Tugas Jemput' : 'Tugas Antar'}`} />
-      <StaffTopBar title={trip.orderNumber} meta={isPickup ? 'Penjemputan' : 'Pengantaran'} />
+      <StaffPageTitle title={trip.orderNumber} meta={isPickup ? 'Penjemputan' : 'Pengantaran'} />
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-5 py-5 pb-24 sm:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link

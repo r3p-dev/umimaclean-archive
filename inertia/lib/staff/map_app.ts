@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react'
 
 export type NavApp = 'google' | 'waze'
 
+export const NAV_APP_LABEL: Record<NavApp, string> = { google: 'Google Maps', waze: 'Waze' }
+
 const NAV_STORAGE_KEY = 'umima_staff_nav_app'
 const NAV_CHANGE_EVENT = 'umima:nav-app-change'
 
