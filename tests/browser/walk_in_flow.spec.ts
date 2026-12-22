@@ -97,7 +97,20 @@ test.group('Walk-in browser flow (STAFF-12, STAFF-13, STAFF-15)', (group) => {
 
     assert.deepEqual(await axeViolations(page), [])
 
+    // Verify automatic debounced customer lookup on a complete valid number (no button).
+    const existingCustomer = await User.findByOrFail('phone', '6282111223344')
+    await page.getByLabel('Nomor WhatsApp').fill('082111223344')
+    await page.getByText(`Akun ditemukan:`).waitFor({ state: 'visible' })
+    assert.equal(await page.getByLabel('Nama pelanggan').inputValue(), existingCustomer.fullName)
+    if (recordEvidence) {
+      await page.setViewportSize({ width: 360, height: 800 })
+      await saveScreenshot(page, 'stop11-fix1-walk-in-found-360.png')
+      await page.setViewportSize({ width: 1440, height: 900 })
+    }
+
+    // Changing to an unknown number clears the found state and allows typing a new name.
     await page.getByLabel('Nomor WhatsApp').fill('081234569201')
+    await page.getByText('Akun ditemukan:').waitFor({ state: 'hidden' })
     await page.getByLabel('Nama pelanggan').fill('Tamu Browser')
     await page.getByRole('button', { name: 'Tambah Helm' }).click()
     await page.getByLabel(/Catatan/).fill('Sol agak lepas')
@@ -106,7 +119,7 @@ test.group('Walk-in browser flow (STAFF-12, STAFF-13, STAFF-15)', (group) => {
     await page.reload()
     await page.waitForSelector('h1:has-text("Transaksi baru")')
     assert.equal(await page.getByLabel('Nama pelanggan').inputValue(), 'Tamu Browser')
-    assert.equal(await page.getByLabel('Helm', { exact: true }).inputValue(), '1')
+    assert.equal(await page.getByLabel('Jumlah Helm').innerText(), '1')
     assert.equal(await page.getByLabel(/Catatan/).inputValue(), 'Sol agak lepas')
 
     await page.locator('#intake-photos').setInputFiles(photoPath)

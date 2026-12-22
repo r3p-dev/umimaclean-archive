@@ -20,7 +20,10 @@ import OrderPhoto from '#models/order_photo'
 import User from '#models/user'
 import OrderService from '#services/order_service'
 import { fakeRouting as testRouting } from '#tests/helpers/fake_routing_service'
-import RoutingService, { type RouteResult } from '#services/routing_service'
+import RoutingService, {
+  type RouteResult,
+  type RoutingTableResult,
+} from '#services/routing_service'
 import ProofPhotoService from '#services/proof_photo_service'
 import TripService from '#services/trip_service'
 import { fakeWhatsApp } from '../helpers/fake_whatsapp_service.js'
@@ -30,11 +33,17 @@ const NOW = DateTime.fromISO('2030-01-10T10:00', { zone: ZONE })
 
 function fakeRouting(options: {
   table?: (points: GeoPoint[]) => (number | null)[][] | null
+  distances?: (points: GeoPoint[]) => (number | null)[][]
   route?: (from: GeoPoint, to: GeoPoint) => RouteResult | null
 }) {
   return {
-    async tableDurations(points: GeoPoint[]) {
-      return options.table ? options.table(points) : null
+    async table(points: GeoPoint[]): Promise<RoutingTableResult | null> {
+      const durations = options.table ? options.table(points) : null
+      if (!durations) return null
+      const distances = options.distances
+        ? options.distances(points)
+        : durations.map((row) => row.map((sec) => (typeof sec === 'number' ? sec * 10 : null)))
+      return { durations, distances }
     },
     async route(from: GeoPoint, to: GeoPoint) {
       return options.route ? options.route(from, to) : null
