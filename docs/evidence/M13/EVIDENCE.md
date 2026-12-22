@@ -1425,3 +1425,35 @@ In `stop9-fix1-check`: `ok   lint (47s)`, `ok   typecheck (16s)`, `Tests  532 pa
 - `tmp/evidence/M13/screenshots/stop9-fix1-pickup-arrived-360.png` — 360 px active pickup after arrival: `"Tiba 10.00"` chip, wide `"Selesai jemput"` (camera icon), and round `"Lewati"` icon button.
 - `tmp/evidence/M13/screenshots/m10b-stop1-staff-menu-sheet-360.png` — 360 px open right-side menu sheet: `rounded-l-3xl`, `"Menu"` + close button, 7 pill items (active `Beranda` in `bg-accent text-primary`), separator + avatar/name + red `"Keluar"` pinned at bottom.
 - `tmp/evidence/M13/screenshots/staff-pickup-active-1440.png` — 1440 px active pickup: unchanged dark sidebar, two-column layout with sequential `"Sudah tiba"` and round `"Lewati"` button.
+
+---
+
+## Stop 10: Workshop (Proses, Pemeriksaan, Pencucian, label)
+
+Redesign of the staff workshop queue (`pages/staff/process/queue.tsx`), inspection (`pages/staff/process/inspection.tsx`), and washing (`pages/staff/process/washing.tsx`) from the approved staff boards, plus the owner-authorized bag size + material pill picker. Decision recorded as **D157** in `docs/ARCHITECTURE.md` §7.
+
+### What changed
+
+- `inertia/pages/staff/process/queue.tsx` — removed `StaffPageTitle` and stage tabs; `"Workshop"` heading + `"Paling lama di atas"`, horizontally scrollable filter pills with counts (`Semua`, `Periksa`, `Bayar`, `Cuci`, `Diambil`), single `QUEUE_LIST` white card with `QueueRow`. Each row keeps one visible main action (`Mulai periksa`/`Lanjutkan periksa`, `Terima tunai`/`Bayar`, `Selesai cuci`, `Serahkan`) while secondary actions (`Periksa ulang`, `Kirim tagihan WA`, `Label`, `Struk`) sit inside a 44 px `"⋯"` `dropdown_menu` (`aria-label="Aksi lain <nomor>"`).
+- `inertia/pages/staff/process/inspection.tsx` — removed `StaffPageTitle`; header line (`Pemeriksaan · <nomor> · online/walk-in`), customer name `h1`, desktop status chip; dark `bg-sidebar` `"Kata pelanggan"` block (mobile top, desktop sticky right column) above the `"Total tagihan"` summary card; fixed bottom total bar on phones (`md:hidden`). For bags, `Ukuran tas` (`Small`, `Medium`, `Large`, `X-Large`) and `Bahan` (`kanvas`, `kulit`) pills replace the free text size input, auto-pick `"Tas <size> · <material>"`, save the chosen size in the existing `size` column, and display the matching active service's `description` as hint (no hard-coded cm text); missing combinations show a notice and open manual `Layanan utama` pills. Two-line service pills get `py-2 text-left leading-snug`.
+- `inertia/pages/staff/process/washing.tsx` — removed `StaffPageTitle`; header line, customer name `h1`, desktop status chip; two-column layout with `QUEUE_LIST` items (including `serviceSummary`) on the left and the `"Selesai cuci"` photo card (`"Wajib. Semua barang dalam satu foto."`, `"Selesai, siap diantar/diambil"`, `"Cetak label"`) on the right.
+- `app/controllers/workshop_controller.ts` — passes read-only `description` on `services` in `showInspection` and `serviceSummary` per item in `showWashing` built from the already-loaded `activeBill.lines` (no new query).
+- `tests/browser/workshop_flow.spec.ts`, `tests/browser/journeys/staff_journey.spec.ts` — updated selectors for filter pills, `"⋯"` dropdown menu, `"Kata pelanggan"`, `"Simpan & kirim tagihan"`, and `"Selesai, siap diambil"`, plus a compact assertion for the bag size + material pills auto-selecting `"Tas Medium · kulit"`.
+
+### Verification
+
+| Criterion | Status | Log |
+| --- | --- | --- |
+| Before screenshots (`workshop_flow.spec.ts`) | PASS | `tmp/evidence/M13/logs/stop10-before.log` |
+| Workshop flow + `every_page_axe` (all 4 role groups) | PASS | `tmp/evidence/M13/logs/stop10-verify.log` |
+| `staff_journey` + `lint` + `typecheck` + `knip` | PASS | `tmp/evidence/M13/logs/stop10-final.log` |
+
+In `stop10-verify`, 7/8 tests passed (`workshop_flow` 2/2 including the new bag-pill assertion, all 4 `every_page_axe` groups). The single failure was `EEXIST` on `walk-in-short-cash-360.png` left over from Stop 9 fix1. After clearing that file, `stop10-final` exited `0` (`staff_journey`, `lint`, `typecheck`, `knip`).
+
+### Screenshots (Stop 10)
+
+- `tmp/evidence/M13/screenshots/stop10-before/proses-*.png`, `cetak-label-*.png` — Workshop queue, inspection, washing, and 58 mm label before redesign.
+- `tmp/evidence/M13/screenshots/proses-antrean-360.png` / `1440.png` — Workshop heading, `"Paling lama di atas"`, filter pills with counts, `QUEUE_LIST` card with single visible main action.
+- `tmp/evidence/M13/screenshots/proses-periksa-360.png` / `1440.png` — `"Kata pelanggan"` dark block, item card with kind/name/size/condition/service pills, dashed `"Tambah barang"`, desktop summary card and phone fixed bottom bar.
+- `tmp/evidence/M13/screenshots/proses-cuci-360.png` / `1440.png` — item list showing `serviceSummary` (`Mild`), `"Selesai cuci"` photo card with `"Selesai, siap diambil"` and `"Cetak label"`.
+- `tmp/evidence/M13/screenshots/cetak-label-360.png` — 58 mm thermal label unchanged after shared changes.
