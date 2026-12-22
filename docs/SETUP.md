@@ -68,7 +68,16 @@ node ace migration:run
 node ace db:seed
 ```
 
-This creates the application tables and seeds the demo data: one owner, two staff, sample customers, the price list, the store settings and the service areas. `database/seeders/main/index_seeder.ts` runs the seeders in order and, in development only, prints the demo accounts when it finishes (tests and production print nothing).
+This creates the application tables and seeds the demo data: one owner, two staff, the price list, the store settings, the service areas and four demo accounts with their orders. `database/seeders/main/index_seeder.ts` runs the seeders in order and, in development only, prints the demo accounts when it finishes (tests and production print nothing). Running it again adds nothing.
+
+| Account | Phone | Orders |
+| --- | --- | --- |
+| Pelanggan (semua status), Rina | 0821-1122-3344 | one order in each of the 11 statuses, three saved addresses; the courier trips on the way are held by Staf 1 |
+| Pelanggan baru, Dimas | 0852-9988-7766 | none, no address |
+| Akun Nonaktif (a deactivated staff account) | 0878-1234-5670 | none; sign-in is refused |
+| Walk-in (not registered) | 0812-3456-7890 | one walk-in order, paid in cash at the counter and collected: open it on `/lacak` with its number and `7890` |
+
+The proof photos of the demo orders are copies of a landing picture, written under `UPLOAD_DIR`. To start over with this data, run `node ace migration:fresh --seed`.
 
 ### Step 5: (Optional) Map data and routing setup
 
