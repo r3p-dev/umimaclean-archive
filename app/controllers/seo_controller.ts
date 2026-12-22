@@ -2,7 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { appUrl } from '#config/app'
 
 // The public pages crawlers may list (GUEST-3); everything else is for signed-in users or development.
-const PUBLIC_PATHS = ['/', '/login', '/signup', '/syarat', '/privasi']
+const PUBLIC_PATHS = ['/', '/masuk', '/daftar', '/lacak', '/syarat', '/privasi']
 const PRIVATE_PREFIXES = ['/dashboard', '/_preview']
 
 export default class SeoController {

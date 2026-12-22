@@ -20,7 +20,7 @@ test.group('Search engines (GUEST-3)', () => {
     const paths = [...response.text().matchAll(/<loc>[^<]*?:\d+(\/[^<]*)<\/loc>/g)].map(
       (match) => match[1]
     )
-    assert.deepEqual(paths, ['/', '/login', '/signup', '/syarat', '/privasi'])
+    assert.deepEqual(paths, ['/', '/masuk', '/daftar', '/lacak', '/syarat', '/privasi'])
   })
 
   test('a public page arrives server-rendered with its title, description and Open Graph tags', async ({
