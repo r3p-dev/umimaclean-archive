@@ -3,9 +3,9 @@ import { Head, router, usePage } from '@inertiajs/react'
 import {
   IconCamera,
   IconCheck,
+  IconLoader2,
   IconMinus,
   IconPlus,
-  IconSearch,
   IconTrash,
 } from '@tabler/icons-react'
 import { cn } from 'cn'
@@ -126,21 +126,17 @@ function makeRequestKey() {
 }
 
 function ItemStepper({
-  id,
   label,
   value,
   onChange,
 }: {
-  id: string
   label: string
   value: number
   onChange: (next: number) => void
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <label htmlFor={id} className="text-base font-medium">
-        {label}
-      </label>
+      <span className="text-base font-medium">{label}</span>
       <div className="flex items-center gap-1.5">
         <Button
           type="button"
@@ -153,18 +149,13 @@ function ItemStepper({
         >
           <IconMinus className="size-4.5" />
         </Button>
-        <Input
-          id={id}
-          type="number"
-          min={0}
-          max={20}
-          value={value}
-          onChange={(e) => {
-            const parsed = Number.parseInt(e.target.value, 10)
-            onChange(Number.isNaN(parsed) ? 0 : Math.min(20, Math.max(0, parsed)))
-          }}
-          className="h-11 w-14 border-0 bg-transparent px-1 text-center text-lg font-bold tabular-nums shadow-none focus-visible:ring-3"
-        />
+        <span
+          aria-live="polite"
+          aria-label={`Jumlah ${label}`}
+          className="w-8 text-center text-lg font-bold tabular-nums"
+        >
+          {value}
+        </span>
         <Button
           type="button"
           variant="ghost"
@@ -179,6 +170,26 @@ function ItemStepper({
       </div>
     </div>
   )
+}
+
+function isCompleteIndonesianLocalPhone(digits: string): boolean {
+  const cleaned = digits.replace(/\D/g, '')
+  const normalized = cleaned.startsWith('0')
+    ? `62${cleaned.slice(1)}`
+    : cleaned.startsWith('62')
+      ? cleaned
+      : cleaned.startsWith('8')
+        ? `62${cleaned}`
+        : cleaned
+  return /^628\d{8,11}$/.test(normalized)
+}
+
+function normalizeLookupDigits(digits: string): string {
+  const cleaned = digits.replace(/\D/g, '')
+  if (cleaned.startsWith('0')) return `62${cleaned.slice(1)}`
+  if (cleaned.startsWith('62')) return cleaned
+  if (cleaned.startsWith('8')) return `62${cleaned}`
+  return cleaned
 }
 
 export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }: Props) {
@@ -207,7 +218,7 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
   const [isLookingUp, setIsLookingUp] = useState(false)
   const [photos, setPhotos] = useState<Array<{ file: File; url: string }>>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [requestKey, setRequestKey] = useState(makeRequestKey)
+  const [requestKey] = useState(makeRequestKey)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photosRef = useRef(photos)
 
@@ -230,32 +241,61 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
     }
   }, [draft])
 
-  async function lookupCustomer(rawPhone: string) {
-    const trimmed = rawPhone.replace(/\D/g, '')
-    if (trimmed.length < 8) {
-      patchDraft({ lookup: null })
+  // Automatic debounced lookup when the phone holds a valid complete number (STAFF-12).
+  useEffect(() => {
+    if (!isCompleteIndonesianLocalPhone(phone)) {
       return
     }
-    setIsLookingUp(true)
-    try {
-      const response = await fetch(urlFor('staff.walkin.lookup', {}, { qs: { phone: trimmed } }), {
-        headers: { Accept: 'application/json' },
-      })
-      if (!response.ok) return
-      const result = (await response.json()) as LookupResult
-      if (result.found) {
-        patchDraft({
-          lookup: result,
-          name: result.name,
-          deliveryAddressMode: result.primaryAddress ? 'primary' : 'typed',
-        })
-      } else {
-        patchDraft({ lookup: result, deliveryAddressMode: 'typed' })
-      }
-    } finally {
-      setIsLookingUp(false)
+    const normalized = normalizeLookupDigits(phone)
+    if (lookup && lookup.phone === normalized) {
+      return
     }
-  }
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      setIsLookingUp(true)
+      try {
+        const response = await fetch(
+          urlFor('staff.walkin.lookup', {}, { qs: { phone: normalized } }),
+          {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+          }
+        )
+        if (!response.ok || controller.signal.aborted) return
+        const result = (await response.json()) as LookupResult
+        if (controller.signal.aborted) return
+        if (result.found) {
+          setDraft((prev) => ({
+            ...prev,
+            lookup: result,
+            name: result.name,
+            deliveryAddressMode: result.primaryAddress ? 'primary' : 'typed',
+          }))
+        } else {
+          setDraft((prev) => ({
+            ...prev,
+            lookup: result,
+            name: prev.lookup?.found ? '' : prev.name,
+            deliveryAddressMode: 'typed',
+          }))
+        }
+      } catch (error) {
+        if ((error as { name?: string })?.name !== 'AbortError') {
+          // Ignore transient lookup errors; staff can still type name manually.
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLookingUp(false)
+        }
+      }
+    }, 300)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [phone, lookup])
 
   function handlePhotoPick(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
@@ -277,17 +317,6 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
       if (removed) URL.revokeObjectURL(removed.url)
       return prev.filter((_, i) => i !== index)
     })
-  }
-
-  function resetDraft() {
-    for (const item of photos) URL.revokeObjectURL(item.url)
-    setDraft(emptyDraft(shopCenter))
-    setPinTarget(null)
-    setPhotos([])
-    setRequestKey(makeRequestKey())
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(DRAFT_STORAGE_KEY)
-    }
   }
 
   function handleSubmit(e: SyntheticEvent<HTMLFormElement>) {
@@ -353,22 +382,11 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
     <StaffLayout active="transaksi">
       <Head title="Transaksi baru" />
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4.5 px-4 py-5 pb-28 md:px-10 md:py-9 md:pb-12">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="text-3xl leading-tight font-bold tracking-tight lg:text-4xl">
-              Transaksi baru
-            </h1>
-            <p className="text-sm text-muted-foreground">Pelanggan datang langsung ke toko</p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={resetDraft}
-            className="min-h-10 rounded-full px-4"
-          >
-            Bersihkan formulir
-          </Button>
+        <header className="flex flex-col gap-0.5">
+          <h1 className="text-3xl leading-tight font-bold tracking-tight lg:text-4xl">
+            Transaksi baru
+          </h1>
+          <p className="text-sm text-muted-foreground">Pelanggan datang langsung ke toko</p>
         </header>
 
         <form
@@ -379,34 +397,36 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
           <div className="flex min-w-0 flex-1 flex-col gap-3.5 md:basis-3/5">
             <section className="flex flex-col gap-3.5 rounded-3xl bg-card p-5">
               <h2 className="text-lg font-bold tracking-tight">Pelanggan</h2>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="flex-1">
-                  <PhoneInput
-                    id="phone"
-                    name="phone"
-                    label="Nomor WhatsApp"
-                    value={phone}
-                    onChange={(digits) => {
-                      const clearLookup = Boolean(lookup && lookup.phone !== `62${digits}`)
-                      patchDraft({
-                        phone: digits,
-                        ...(clearLookup ? { lookup: null } : {}),
-                      })
-                    }}
-                    error={errors.phone}
-                    required
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  isDisabled={isLookingUp || phone.replace(/\D/g, '').length < 8}
-                  onClick={() => void lookupCustomer(phone)}
-                  className="min-h-12 shrink-0 gap-2 rounded-full px-5"
-                >
-                  <IconSearch className="size-4" />
-                  {isLookingUp ? 'Mencari…' : 'Cari pelanggan'}
-                </Button>
+              <div className="relative">
+                <PhoneInput
+                  id="phone"
+                  name="phone"
+                  label="Nomor WhatsApp"
+                  value={phone}
+                  onChange={(digits) => {
+                    const normalized = normalizeLookupDigits(digits)
+                    const clearLookup = Boolean(lookup && lookup.phone !== normalized)
+                    if (!isCompleteIndonesianLocalPhone(digits)) {
+                      setIsLookingUp(false)
+                    }
+                    patchDraft({
+                      phone: digits,
+                      ...(clearLookup
+                        ? { lookup: null, ...(lookup?.found ? { name: '' } : {}) }
+                        : {}),
+                    })
+                  }}
+                  error={errors.phone}
+                  required
+                />
+                {isLookingUp && (
+                  <span
+                    aria-label="Mencari pelanggan"
+                    className="pointer-events-none absolute top-9 right-4 text-muted-foreground"
+                  >
+                    <IconLoader2 className="size-4.5 animate-spin" />
+                  </span>
+                )}
               </div>
 
               {lookup?.found && (
@@ -451,19 +471,16 @@ export default function StaffWalkIn({ shapes, tilesUrl, devWarning, shopCenter }
             <section className="flex flex-col gap-3.5 rounded-3xl bg-card p-5">
               <h2 className="text-lg font-bold tracking-tight">Barang</h2>
               <ItemStepper
-                id="shoeCount"
                 label="Sepatu"
                 value={shoeCount}
                 onChange={(v) => patchDraft({ shoeCount: v })}
               />
               <ItemStepper
-                id="bagCount"
                 label="Tas"
                 value={bagCount}
                 onChange={(v) => patchDraft({ bagCount: v })}
               />
               <ItemStepper
-                id="helmetCount"
                 label="Helm"
                 value={helmetCount}
                 onChange={(v) => patchDraft({ helmetCount: v })}
