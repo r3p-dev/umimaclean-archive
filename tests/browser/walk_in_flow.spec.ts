@@ -83,7 +83,7 @@ test.group('Walk-in browser flow (STAFF-12, STAFF-13, STAFF-15)', (group) => {
     await page.waitForURL('**/staf')
 
     await page.goto('/staf/transaksi')
-    await page.waitForSelector('h1:has-text("Transaksi Walk-in")')
+    await page.waitForSelector('h1:has-text("Transaksi baru")')
 
     const recordEvidence = Boolean(env.get('EVIDENCE_MILESTONE'))
     if (recordEvidence) {
@@ -104,13 +104,13 @@ test.group('Walk-in browser flow (STAFF-12, STAFF-13, STAFF-15)', (group) => {
 
     // STAFF-15: reload preserves text/number fields in localStorage.
     await page.reload()
-    await page.waitForSelector('h1:has-text("Transaksi Walk-in")')
+    await page.waitForSelector('h1:has-text("Transaksi baru")')
     assert.equal(await page.getByLabel('Nama pelanggan').inputValue(), 'Tamu Browser')
     assert.equal(await page.getByLabel('Helm', { exact: true }).inputValue(), '1')
     assert.equal(await page.getByLabel(/Catatan/).inputValue(), 'Sol agak lepas')
 
     await page.locator('#intake-photos').setInputFiles(photoPath)
-    await page.getByRole('button', { name: /Simpan & Lanjut ke Pemeriksaan/ }).click()
+    await page.getByRole('button', { name: 'Simpan & lanjut periksa' }).click()
     await page.waitForURL(/\/staf\/proses\/\d+\/periksa$/)
 
     const walkInCustomer = await User.findByOrFail('phone', '6281234569201')
@@ -128,11 +128,15 @@ test.group('Walk-in browser flow (STAFF-12, STAFF-13, STAFF-15)', (group) => {
     )
     assert.isNull(draftAfterSubmit)
 
-    // Inspection -> save bill -> redirects to /staf/transaksi/:id/bayar
+    // Inspection -> pick main services (empty by default, D157 fix1) -> save bill
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.getByRole('button', { name: 'Simpan & buat tagihan' }).click()
+    await page.getByRole('button', { name: /Mild ·/ }).click()
+    await page.getByRole('button', { name: /Helmet Spa Reguler/ }).click()
+    await page.getByRole('button', { name: 'Simpan & kirim tagihan' }).click()
     await page.waitForURL(new RegExp(`/staf/transaksi/${created.id}/bayar$`))
-    await page.getByText('Bayar Tunai').waitFor({ state: 'visible' })
+    await page
+      .getByRole('button', { name: 'Terima pembayaran tunai' })
+      .waitFor({ state: 'visible' })
     assert.deepEqual(await axeViolations(page), [])
 
     for (const vp of VIEWPORTS) {
@@ -141,8 +145,8 @@ test.group('Walk-in browser flow (STAFF-12, STAFF-13, STAFF-15)', (group) => {
     }
 
     // Pay by cash -> paid state
-    await page.getByLabel('Uang diterima (Rp)').fill('100000')
-    await page.getByRole('button', { name: 'Terima Tunai' }).click()
+    await page.getByLabel('Uang diterima').fill('100000')
+    await page.getByRole('button', { name: 'Terima pembayaran tunai' }).click()
     await page.getByText('Pembayaran Lunas').waitFor({ state: 'visible' })
     assert.deepEqual(await axeViolations(page), [])
 
@@ -238,6 +242,7 @@ test.group('Walk-in browser flow (STAFF-12, STAFF-13, STAFF-15)', (group) => {
       await page.waitForURL('**/staf')
 
       await page.goto(`/staf/transaksi/${walkInOrder.id}/bayar`)
+      await page.getByRole('button', { name: 'QRIS' }).click()
       await page.getByRole('button', { name: 'Tampilkan QRIS' }).click()
       await page.getByText('Pindai QRIS').waitFor({ state: 'visible' })
       assert.deepEqual(await axeViolations(page), [])

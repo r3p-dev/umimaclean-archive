@@ -106,13 +106,13 @@ test.group(
 
       // 5. A walk-in: intake, inspection, cash at the counter (STAFF-12…STAFF-14).
       await page.goto('/staf/transaksi')
-      await page.getByRole('heading', { name: 'Transaksi Walk-in' }).waitFor()
+      await page.getByRole('heading', { name: 'Transaksi baru' }).waitFor()
       assert.deepEqual(await axeViolations(page), [], 'walk-in form')
       await page.getByLabel('Nomor WhatsApp').fill('081234560777')
       await page.getByLabel('Nama pelanggan').fill('Tamu Perjalanan')
       await page.getByRole('button', { name: 'Tambah Helm' }).click()
       await page.locator('#intake-photos').setInputFiles(PHOTO)
-      await page.getByRole('button', { name: /Simpan & Lanjut ke Pemeriksaan/ }).click()
+      await page.getByRole('button', { name: 'Simpan & lanjut periksa' }).click()
       await page.waitForURL(/\/staf\/proses\/\d+\/periksa$/)
       // The walk-in starts with 1 shoe plus the 1 helmet added above; pick a main service for both.
       await page.getByRole('button', { name: /Mild ·/ }).click()
@@ -121,15 +121,15 @@ test.group(
       await page.waitForURL(/\/staf\/transaksi\/\d+\/bayar$/)
       assert.deepEqual(await axeViolations(page), [], 'walk-in pay')
       // Too little cash is refused on the page, under the field, before anything is sent.
-      await page.getByLabel('Uang diterima (Rp)').fill('1000')
-      await page.getByRole('button', { name: 'Terima Tunai' }).click()
+      await page.getByLabel('Uang diterima').fill('1000')
+      await page.getByRole('button', { name: 'Terima pembayaran tunai' }).click()
       await page.getByText('Uang tunai yang diterima kurang dari total tagihan.').waitFor()
       for (const width of [360, 1440]) {
         await page.setViewportSize({ width, height: 800 })
         await saveViewportScreenshot(page, `walk-in-short-cash-${width}.png`)
       }
-      await page.getByLabel('Uang diterima (Rp)').fill('100000')
-      await page.getByRole('button', { name: 'Terima Tunai' }).click()
+      await page.getByLabel('Uang diterima').fill('100000')
+      await page.getByRole('button', { name: 'Terima pembayaran tunai' }).click()
       await page.getByText('Pembayaran Lunas').waitFor()
       const walkIn = await Order.query().where('source', OrderSource.WALK_IN).firstOrFail()
       assert.equal(walkIn.status, OrderStatus.IN_CLEANING)
