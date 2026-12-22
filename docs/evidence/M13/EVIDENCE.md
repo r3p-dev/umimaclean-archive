@@ -1457,3 +1457,22 @@ In `stop10-verify`, 7/8 tests passed (`workshop_flow` 2/2 including the new bag-
 - `tmp/evidence/M13/screenshots/proses-periksa-360.png` / `1440.png` — `"Kata pelanggan"` dark block, item card with kind/name/size/condition/service pills, dashed `"Tambah barang"`, desktop summary card and phone fixed bottom bar.
 - `tmp/evidence/M13/screenshots/proses-cuci-360.png` / `1440.png` — item list showing `serviceSummary` (`Mild`), `"Selesai cuci"` photo card with `"Selesai, siap diambil"` and `"Cetak label"`.
 - `tmp/evidence/M13/screenshots/cetak-label-360.png` — 58 mm thermal label unchanged after shared changes.
+
+---
+
+## Stop 10 fix1: Inspection starts empty (STAFF-9)
+
+Owner-requested fix on `inertia/pages/staff/process/inspection.tsx` (one-line note added to **D157** in `docs/ARCHITECTURE.md` §7):
+
+- New items, customer-declared items (online), and items added with `"Tambah barang"` now start with no main service (`mainServiceId: null`), no add-ons, no bag size, and no bag material (`bagMaterial: null`); `"Harga barang ini"` displays `"—"` and the total sums only items with a main service.
+- Only saved inspections (`inspectedItems.length > 0`, re-inspection before payment) restore their saved choices.
+- Bag main service (`"Tas <size> · <material>"`) is auto-picked only after **both** size and material are selected.
+- Saving with an item missing a main service is refused on the client with `"Pilih layanan utama"` (`role="alert"`) under that item; added a functional test in `tests/functional/workshop.spec.ts` verifying the server validator keeps refusing `mainServiceId: null` (`STAFF-9`).
+- Updated `tests/browser/workshop_flow.spec.ts` (asserts `"—"` start, client alert, bag auto-pick only after both size and material, then picks `Mild`) and `tests/browser/journeys/staff_journey.spec.ts` (picks `Mild` on the online order and both `Mild` and `Helmet Spa Reguler` on the 2-item walk-in).
+
+### Verification
+
+| Criterion | Status | Log |
+| --- | --- | --- |
+| `workshop.spec.ts` (functional) + `workshop_flow.spec.ts` | PASS | `tmp/evidence/M13/logs/stop10-fix1.log` |
+| `staff_journey` + `every_page_axe` (`staff pages`) + `lint` + `typecheck` | PASS | `tmp/evidence/M13/logs/stop10-fix1-rerun.log` |
