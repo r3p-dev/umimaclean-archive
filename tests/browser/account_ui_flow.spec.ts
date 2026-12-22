@@ -155,6 +155,8 @@ test.group('Signing out and dashboard cards (D107)', (group) => {
       }
     }
   })
+    // Three roles × three pages × three viewports (27 loads with axe) can exceed the 60 s default.
+    .timeout(90_000)
 
   // The staff Beranda has its own count tiles since D153.
   test('the owner summary uses the stat card', async ({ visit, browserContext, assert }) => {

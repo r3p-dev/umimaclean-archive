@@ -177,7 +177,7 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
     // 5. Start delivery -> active delivery (/staf/antar/tugas)
     await page.getByRole('button', { name: 'Mulai' }).first().click()
     await page.waitForURL('**/staf/antar/tugas')
-    await page.getByLabel('Nama penerima').waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: 'Selesai antar' }).waitFor({ state: 'visible' })
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height })
       await saveScreenshot(page, `staff-delivery-active-${vp.name}.png`)
@@ -235,12 +235,13 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
     assert.include(arrivedLog?.description ?? '', pickup1.number())
 
     // 3. Finish pickup1 with proof photo
+    await page.getByRole('button', { name: 'Selesai jemput' }).click()
     await page.locator('#proof-photo').setInputFiles({
       name: 'pickup.jpg',
       mimeType: 'image/jpeg',
       buffer: VALID_JPEG,
     })
-    await page.getByRole('button', { name: 'Selesai Jemput' }).click()
+    await page.getByRole('button', { name: 'Simpan, barang sudah dijemput' }).click()
     await page.waitForURL('**/staf/jemput')
 
     await pickup1.refresh()
@@ -249,19 +250,20 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
     assert.lengthOf(pickupPhotos, 1)
     assert.equal(pickupPhotos[0].kind, PhotoKind.PICKUP)
 
-    // 4. Start pickup2 -> open skip dialog -> skip with reason & note
+    // 4. Start pickup2 -> open skip panel -> skip with reason & note
     await page.getByRole('button', { name: 'Mulai' }).first().click()
     await page.waitForURL('**/staf/jemput/tugas')
-    await page.getByRole('button', { name: 'Lewati tugas' }).click()
-    await page.getByText('Konfirmasi lewati').waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: 'Lewati' }).click()
+    await page.getByText('Lewati, kembalikan ke antrean').waitFor({ state: 'visible' })
+    await page.getByText('Lewati tugas ini').scrollIntoViewIfNeeded()
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height })
       await saveViewportScreenshot(page, `staff-skip-dialog-${vp.name}.png`)
     }
 
     await page.getByLabel('Pelanggan tidak ada di lokasi').check()
-    await page.getByLabel('Catatan tambahan (opsional)').fill('Rumah kosong')
-    await page.getByRole('button', { name: 'Konfirmasi lewati' }).click()
+    await page.getByLabel('Catatan (opsional)').fill('Rumah kosong')
+    await page.getByRole('button', { name: 'Lewati, kembalikan ke antrean' }).click()
     await page.waitForURL('**/staf/jemput')
     await page.getByText('Dilewati hari ini').waitFor({ state: 'visible' })
     for (const vp of VIEWPORTS) {
@@ -288,13 +290,14 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
       .getByRole('button', { name: 'Sudah tiba', exact: true })
       .waitFor({ state: 'visible' })
 
+    await page.getByRole('button', { name: 'Selesai antar' }).click()
     await page.locator('#proof-photo').setInputFiles({
       name: 'delivery.jpg',
       mimeType: 'image/jpeg',
       buffer: VALID_JPEG,
     })
     await page.getByLabel('Nama penerima').fill('Ibu Siti')
-    await page.getByRole('button', { name: 'Selesai Antar' }).click()
+    await page.getByRole('button', { name: 'Simpan, barang sudah diantar' }).click()
     await page.waitForURL('**/staf/antar')
     await page.getByText('Tidak ada antrean antar').waitFor({ state: 'visible' })
     for (const vp of VIEWPORTS) {
