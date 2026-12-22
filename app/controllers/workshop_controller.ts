@@ -1,5 +1,7 @@
 import { inject } from '@adonisjs/core'
+import { urlFor } from '@adonisjs/core/services/url_builder'
 import type { HttpContext } from '@adonisjs/core/http'
+import { appUrl } from '#config/app'
 import { ItemKindLabel } from '#enums/item_kind_enum'
 import { OrderAddressKind } from '#enums/order_address_kind_enum'
 import { OrderItemPhase } from '#enums/order_item_phase_enum'
@@ -327,6 +329,9 @@ export default class WorkshopController {
           .toFormat('d LLL yyyy HH:mm'),
         items: receiptItems,
         total: activeBill?.total ?? 0,
+        // GUEST-9: the QR holds the plain order link; the 4 digits stay the lock (D152).
+        trackUrl: new URL(urlFor('customer.orders.show', { id: order.id }), appUrl).href,
+        trackAddress: `${new URL(appUrl).host}/lacak`,
         payment: paidPayment
           ? {
               method:

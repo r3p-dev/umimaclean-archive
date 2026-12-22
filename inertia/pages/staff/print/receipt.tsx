@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { usePage } from '@inertiajs/react'
+import QRCode from 'qrcode'
 import PrintLayout from '~/components/templates/print_layout'
 import { formatRupiah } from '~/lib/format'
 
@@ -22,6 +24,8 @@ type Props = {
     createdAt: string
     items: ReceiptItem[]
     total: number
+    trackUrl: string
+    trackAddress: string
     payment: {
       method: string
       paidAt: string
@@ -35,6 +39,13 @@ type Props = {
 export default function PrintReceipt({ receipt }: Props) {
   const { store } = usePage<{ store: { name: string; whatsapp: string; address: string } }>().props
   const payment = receipt.payment
+  const [qrSvg, setQrSvg] = useState('')
+
+  useEffect(() => {
+    QRCode.toString(receipt.trackUrl, { type: 'svg', margin: 0 })
+      .then(setQrSvg)
+      .catch(() => {})
+  }, [receipt.trackUrl])
 
   return (
     <PrintLayout title={`Struk ${receipt.number}`}>
@@ -76,7 +87,7 @@ export default function PrintReceipt({ receipt }: Props) {
         <span className="tabular-nums">{formatRupiah(receipt.total)}</span>
       </div>
 
-      {payment ? (
+      {payment && (
         <div className="mt-1 flex flex-col gap-0.5">
           <div className="flex justify-between gap-2">
             <span>Metode</span>
@@ -105,11 +116,23 @@ export default function PrintReceipt({ receipt }: Props) {
             </div>
           )}
         </div>
-      ) : (
-        <p className="mt-1 text-center text-xs text-black/70">
-          Detail metode &amp; bukti bayar menyusul di M8.
-        </p>
       )}
+
+      <hr className="my-2 border-dashed border-black/40" />
+      <p className="text-center font-bold">LACAK PESANAN</p>
+      <div className="flex h-30 justify-center py-1">
+        {qrSvg && (
+          <img
+            src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`}
+            alt={`QR lacak pesanan ${receipt.number}`}
+            className="size-28"
+          />
+        )}
+      </div>
+      <p className="text-center">Pindai QR, lalu masukkan 4 angka terakhir nomor WhatsApp kamu.</p>
+      <p className="text-center">
+        Atau buka <span className="font-bold wrap-break-word">{receipt.trackAddress}</span>
+      </p>
 
       <hr className="my-2 border-dashed border-black/40" />
       <p className="text-center">Terima kasih sudah memakai {store.name}.</p>

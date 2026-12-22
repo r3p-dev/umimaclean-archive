@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises'
 import { test } from '@japa/runner'
+import { appUrl } from '#config/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import { ItemKind } from '#enums/item_kind_enum'
@@ -469,7 +470,15 @@ test.group('Workshop queue & inspection (STAFF-8, STAFF-9, SVC-3, MSG-1.3)', (gr
       .withInertia()
       .loginAs(staff)
     receiptRes.assertStatus(200)
-    assert.equal((receiptRes.inertiaProps.receipt as { total: number }).total, main.price)
+    const receipt = receiptRes.inertiaProps.receipt as {
+      total: number
+      trackUrl: string
+      trackAddress: string
+    }
+    assert.equal(receipt.total, main.price)
+    // GUEST-9: the QR holds the order link, the text the short address without a scheme.
+    assert.equal(receipt.trackUrl, `${appUrl}/pesanan/${collectOrder.id}`)
+    assert.equal(receipt.trackAddress, `${new URL(appUrl).host}/lacak`)
 
     // Handover moves ready_for_collection -> completed.
     const handoverRes = await client
