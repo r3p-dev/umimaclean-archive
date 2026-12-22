@@ -209,7 +209,8 @@ test.group('TripService (STAFF-2..STAFF-7, MSG-1.2)', (group) => {
     // Now staff2 can start order2.
     await tripService.startTrip(staff2, 'pickup', order2.id)
 
-    // Finish delivery records deliveredToName and echoes it in OrderEvent.
+    // Finish delivery records deliveredToName and echoes it in OrderEvent (after arrival).
+    await tripService.markArrived(staff2, 'delivery', delivery1.id)
     const deliveryPhoto = await makePhotoStub('delivery.jpg')
     await tripService.finishTrip(staff2, 'delivery', delivery1.id, deliveryPhoto, 'Pak Budi')
     const completed = await Order.findOrFail(delivery1.id)

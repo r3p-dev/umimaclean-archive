@@ -177,7 +177,7 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
     // 5. Start delivery -> active delivery (/staf/antar/tugas)
     await page.getByRole('button', { name: 'Mulai' }).first().click()
     await page.waitForURL('**/staf/antar/tugas')
-    await page.getByRole('button', { name: 'Selesai antar' }).waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: 'Sudah tiba' }).waitFor({ state: 'visible' })
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height })
       await saveScreenshot(page, `staff-delivery-active-${vp.name}.png`)
@@ -224,15 +224,16 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
     assert.include(messages[0].text, `/pesanan/${pickup1.id}`)
 
     // 2. Arrived -> logged to timeline and activity_logs
-    await page.getByRole('button', { name: 'Tandai sudah tiba' }).click()
-    await page
-      .getByRole('button', { name: 'Sudah tiba', exact: true })
-      .waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: 'Sudah tiba' }).click()
+    await page.getByText(/Tiba \d{2}\.\d{2}/).waitFor({ state: 'visible' })
     const arrivedLog = await ActivityLog.query()
       .where('action', 'trips.arrived')
       .orderBy('id', 'desc')
       .first()
     assert.include(arrivedLog?.description ?? '', pickup1.number())
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    await saveScreenshot(page, 'stop9-fix1-pickup-arrived-360.png')
 
     // 3. Finish pickup1 with proof photo
     await page.getByRole('button', { name: 'Selesai jemput' }).click()
@@ -253,7 +254,7 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
     // 4. Start pickup2 -> open skip panel -> skip with reason & note
     await page.getByRole('button', { name: 'Mulai' }).first().click()
     await page.waitForURL('**/staf/jemput/tugas')
-    await page.getByRole('button', { name: 'Lewati' }).click()
+    await page.getByRole('button', { name: 'Lewati tugas ini' }).click()
     await page.getByText('Lewati, kembalikan ke antrean').waitFor({ state: 'visible' })
     await page.getByText('Lewati tugas ini').scrollIntoViewIfNeeded()
     for (const vp of VIEWPORTS) {
@@ -285,10 +286,8 @@ test.group('Staff trips browser flow (M6 stop 2)', (group) => {
     await page.getByRole('button', { name: 'Mulai' }).first().click()
     await page.waitForURL('**/staf/antar/tugas')
 
-    await page.getByRole('button', { name: 'Tandai sudah tiba' }).click()
-    await page
-      .getByRole('button', { name: 'Sudah tiba', exact: true })
-      .waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: 'Sudah tiba' }).click()
+    await page.getByText(/Tiba \d{2}\.\d{2}/).waitFor({ state: 'visible' })
 
     await page.getByRole('button', { name: 'Selesai antar' }).click()
     await page.locator('#proof-photo').setInputFiles({

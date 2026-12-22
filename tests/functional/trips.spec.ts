@@ -195,12 +195,14 @@ test.group('Staff trips routes & authorization (STAFF-2..STAFF-7, PHOTO-1)', (gr
     assert.equal(order1.status, OrderStatus.AWAITING_PICKUP)
     assert.isNull(order1.tripStaffId)
 
-    // Staff2 can now start order2 and finish it with a proof photo.
+    // Staff2 can now start order2 and finish it with a proof photo (after marking arrived).
     await client
       .post(`/staf/jemput/${order2.id}/mulai`)
       .withCsrfToken()
       .loginAs(staff2)
       .redirects(0)
+
+    await client.post(`/staf/jemput/${order2.id}/tiba`).withCsrfToken().loginAs(staff2).redirects(0)
 
     // Missing photo fails validation (redirect back with errors).
     const noPhotoRes = await client
@@ -242,6 +244,13 @@ test.group('Staff trips routes & authorization (STAFF-2..STAFF-7, PHOTO-1)', (gr
     startRes.assertStatus(302)
     startRes.assertHeader('location', '/staf/antar/tugas')
 
+    const arrivedRes = await client
+      .post(`/staf/antar/${delivery.id}/tiba`)
+      .withCsrfToken()
+      .loginAs(staff1)
+      .redirects(0)
+    arrivedRes.assertStatus(302)
+
     const finishRes = await client
       .post(`/staf/antar/${delivery.id}/selesai`)
       .withCsrfToken()
@@ -255,5 +264,28 @@ test.group('Staff trips routes & authorization (STAFF-2..STAFF-7, PHOTO-1)', (gr
     await delivery.refresh()
     assert.equal(delivery.status, OrderStatus.COMPLETED)
     assert.equal(delivery.deliveredToName, 'Ibu Siti')
+  })
+
+  test('finishing a trip before marking arrived is refused with 409 (STAFF-4)', async ({
+    assert,
+    client,
+  }) => {
+    const { customer, staff1 } = await createActors()
+    const order = await createOrder(customer, OrderStatus.AWAITING_PICKUP, 'p-no-arrive')
+
+    await client.post(`/staf/jemput/${order.id}/mulai`).withCsrfToken().loginAs(staff1).redirects(0)
+
+    const earlyFinish = await client
+      .post(`/staf/jemput/${order.id}/selesai`)
+      .withCsrfToken()
+      .file('photo', VALID_JPEG, { filename: 'pickup.jpg', contentType: 'image/jpeg' })
+      .loginAs(staff1)
+      .redirects(0)
+    earlyFinish.assertStatus(409)
+    assert.include(earlyFinish.text(), 'Tandai sudah tiba dulu sebelum menyelesaikan tugas.')
+
+    await order.refresh()
+    assert.equal(order.status, OrderStatus.COURIER_EN_ROUTE)
+    assert.isNull(order.tripArrivedAt)
   })
 })

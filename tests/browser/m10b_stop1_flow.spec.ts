@@ -125,14 +125,14 @@ test.group('M10b Stop 1 Browser Flow (OWN-8, OWN-10, STAFF-16)', (group) => {
     assert.equal(await page.evaluate("window.localStorage.getItem('umima_staff_nav_app')"), 'waze')
     await page.goto('/staf')
 
-    // Mobile: open the docked menu sheet and navigate to /staf/riwayat
+    // Mobile: open the right-side menu sheet from the top bar and navigate to /staf/riwayat
     await page.setViewportSize({ width: 360, height: 780 })
-    const menuTrigger = page.getByRole('button', { name: /Menu/ })
+    const menuTrigger = page.getByRole('button', { name: 'Buka menu' })
     assert.equal(await menuTrigger.getAttribute('aria-expanded'), 'false')
     await menuTrigger.click()
     assert.equal(await menuTrigger.getAttribute('aria-expanded'), 'true')
 
-    const sheet = page.getByRole('dialog', { name: 'Menu staf' })
+    const sheet = page.getByRole('dialog', { name: 'Menu' })
     await sheet.waitFor({ state: 'visible' })
 
     const axeSheet = await new AxeBuilder({ page })

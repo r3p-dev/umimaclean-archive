@@ -142,7 +142,7 @@ test.group('Accessibility: keyboard pass (NFR-2)', (group) => {
     await page.waitForLoadState('networkidle')
     assert.deepEqual(problemsIn(await tabThrough(page, 20)), [], 'staff home')
 
-    const menu = page.getByRole('button', { name: /^Menu/ })
+    const menu = page.getByRole('button', { name: 'Buka menu' })
     assert.deepEqual(await checkDialogFocus(page, menu), {
       isFocusTrapped: true,
       isFocusBack: true,
