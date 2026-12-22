@@ -26,6 +26,7 @@ export default function TripRouteMap({
   useEffect(() => {
     let isRemoved = false
     let createdMap: Map | undefined
+    let cleanupRoute: (() => void) | undefined
 
     import('~/lib/map/area_map').then(({ createAreaMap, drawTripRoute }) => {
       if (isRemoved || !containerRef.current) {
@@ -34,11 +35,12 @@ export default function TripRouteMap({
       createdMap = createAreaMap(containerRef.current, tilesUrl, setBaseMapError, {
         pinStart: destination,
       })
-      drawTripRoute(createdMap, origin, destination, geometry)
+      cleanupRoute = drawTripRoute(createdMap, origin, destination, geometry)
     })
 
     return () => {
       isRemoved = true
+      cleanupRoute?.()
       createdMap?.remove()
     }
   }, [origin, destination, geometry, tilesUrl])
@@ -54,6 +56,7 @@ export default function TripRouteMap({
         <div ref={containerRef} className="size-full" />
         <MapCredits />
       </div>
+      <p className="text-xs text-muted-foreground">Titik biru: posisi kamu. Pin: tujuan.</p>
       {(devWarning || baseMapError) && <Note tone="attention">{baseMapError ?? devWarning}</Note>}
     </div>
   )

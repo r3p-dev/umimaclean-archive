@@ -1,5 +1,12 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { LngLatBounds, Map, NavigationControl, addProtocol, setWorkerUrl } from 'maplibre-gl'
+import {
+  LngLatBounds,
+  Map,
+  Marker,
+  NavigationControl,
+  addProtocol,
+  setWorkerUrl,
+} from 'maplibre-gl'
 import type { GeoJSONSource } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { Protocol } from 'pmtiles'
@@ -194,14 +201,25 @@ export function movePinTo(map: Map, point: MapPoint) {
   map.jumpTo({ center: [point.lng, point.lat], zoom: Math.max(map.getZoom(), PIN_ZOOM) })
 }
 
+function createDestinationPin(): HTMLDivElement {
+  const element = document.createElement('div')
+  element.setAttribute('aria-hidden', 'true')
+  element.className = 'pointer-events-none text-foreground'
+  element.style.width = '34px'
+  element.style.height = '34px'
+  // Tabler map-pin-filled path with a white outline so it stands out on map tiles.
+  element.innerHTML =
+    '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"><path d="M18.364 4.636a9 9 0 0 1 .203 12.519l-.203 .21l-4.243 4.242a3 3 0 0 1 -4.097 .135l-.144 -.135l-4.244 -4.243a9 9 0 0 1 12.728 -12.728zm-6.364 3.364a3 3 0 1 0 0 6a3 3 0 0 0 0 -6z" /></svg>'
+  return element
+}
+
 export function drawTripRoute(
   map: Map,
   origin: MapPoint,
   destination: MapPoint,
   geometry: [number, number][]
-) {
+): () => void {
   const primary = themeColor('--primary')
-  const foreground = themeColor('--foreground')
   const line = {
     type: 'FeatureCollection' as const,
     features: [
@@ -220,13 +238,10 @@ export function drawTripRoute(
         properties: { role: 'origin' },
         geometry: { type: 'Point' as const, coordinates: [origin.lng, origin.lat] },
       },
-      {
-        type: 'Feature' as const,
-        properties: { role: 'destination' },
-        geometry: { type: 'Point' as const, coordinates: [destination.lng, destination.lat] },
-      },
     ],
   }
+
+  let marker: Marker | undefined
 
   function apply() {
     if (!map.getSource('trip-route')) {
@@ -246,12 +261,17 @@ export function drawTripRoute(
         source: 'trip-points',
         paint: {
           'circle-radius': 7,
-          'circle-color': ['match', ['get', 'role'], 'origin', foreground, primary],
-          'circle-stroke-width': 2,
+          'circle-color': primary,
+          'circle-stroke-width': 3,
           'circle-stroke-color': '#ffffff',
         },
       })
     }
+
+    marker?.remove()
+    marker = new Marker({ element: createDestinationPin(), anchor: 'bottom' })
+      .setLngLat([destination.lng, destination.lat])
+      .addTo(map)
 
     const bounds = new LngLatBounds()
     for (const coord of geometry) {
@@ -268,5 +288,10 @@ export function drawTripRoute(
     apply()
   } else {
     map.once('load', apply)
+  }
+
+  return () => {
+    map.off('load', apply)
+    marker?.remove()
   }
 }
