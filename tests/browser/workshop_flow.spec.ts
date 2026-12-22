@@ -110,7 +110,7 @@ test.group('Workshop browser flow (STAFF-8, STAFF-9, MSG-1.3)', (group) => {
       assert.deepEqual(await axeViolations(page), [])
 
       await page.getByRole('button', { name: 'Mulai periksa' }).first().click()
-      await page.getByText('Deklarasi pelanggan').waitFor({ state: 'visible' })
+      await page.getByText('Kata pelanggan').locator('visible=true').waitFor({ state: 'visible' })
 
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height })
@@ -118,17 +118,22 @@ test.group('Workshop browser flow (STAFF-8, STAFF-9, MSG-1.3)', (group) => {
       }
       assert.deepEqual(await axeViolations(page), [])
 
-      await page.getByRole('button', { name: 'Simpan & buat tagihan' }).click()
+      // Bag size + material pills auto-select "Tas <size> · <material>" (D157).
+      await page.getByRole('button', { name: 'Tas', exact: true }).click()
+      await page.getByRole('button', { name: 'Medium', exact: true }).click()
+      await page.getByRole('button', { name: 'Kulit', exact: true }).click()
+      await page.getByText('Tas Medium · kulit').waitFor({ state: 'visible' })
+      await page.getByRole('button', { name: 'Sepatu', exact: true }).click()
+
+      await page.getByRole('button', { name: 'Simpan & kirim tagihan' }).click()
       await page
         .getByRole('link', { name: 'Kirim tagihan via WhatsApp' })
         .waitFor({ state: 'visible' })
 
       await page.goto('/staf/proses')
-      await page.getByRole('tab', { name: /Bayar/ }).click()
-      await page
-        .getByRole('link', { name: 'Kirim tagihan WA' })
-        .first()
-        .waitFor({ state: 'visible' })
+      await page.getByRole('button', { name: /Bayar/ }).click()
+      await page.getByRole('button', { name: `Aksi lain ${order.number()}` }).click()
+      await page.getByRole('menuitem', { name: 'Kirim tagihan WA' }).waitFor({ state: 'visible' })
     } finally {
       env.set('WHATSAPP_ENABLED', previous)
     }
@@ -208,8 +213,8 @@ test.group('Workshop browser flow (STAFF-8, STAFF-9, MSG-1.3)', (group) => {
       mimeType: 'image/jpeg',
       buffer: VALID_JPEG,
     })
-    await page.getByRole('button', { name: 'Selesai cuci' }).click()
-    await page.getByRole('tab', { name: /Ambil/ }).waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: 'Selesai, siap diambil' }).click()
+    await page.getByRole('button', { name: /Diambil/ }).waitFor({ state: 'visible' })
 
     // Label & receipt print pages.
     await page.goto(`/staf/cetak/${order.id}/label`)
@@ -228,9 +233,9 @@ test.group('Workshop browser flow (STAFF-8, STAFF-9, MSG-1.3)', (group) => {
     }
     assert.deepEqual(await axeViolations(page), [])
 
-    // Hand over in store from /staf/proses Ambil tab.
+    // Hand over in store from /staf/proses Diambil filter.
     await page.goto('/staf/proses')
-    await page.getByRole('tab', { name: /Ambil/ }).click()
+    await page.getByRole('button', { name: /Diambil/ }).click()
     await page.getByText(order.number()).waitFor({ state: 'visible' })
     await page.getByRole('button', { name: 'Serahkan' }).first().click()
     await page.getByText('Tidak ada pesanan siap diambil di toko.').waitFor({ state: 'visible' })
