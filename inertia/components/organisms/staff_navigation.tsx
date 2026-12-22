@@ -69,8 +69,8 @@ export function StaffSidebar({ active }: { active?: StaffSection }) {
           </span>
           <span className="min-w-0 truncate">{user?.fullName}</span>
         </span>
-        {/* No token is a light red for a dark block: the icon carries the red, the word stays readable. */}
-        <LogoutButton className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-base font-medium outline-none hover:bg-sidebar-accent/60 focus-visible:ring-3 focus-visible:ring-sidebar-ring [&_svg]:text-destructive" />
+        {/* No token is a light red on the dark block: Tailwind's red-300, an exception (D154). */}
+        <LogoutButton className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-base font-medium text-red-300 outline-none hover:bg-sidebar-accent/60 focus-visible:ring-3 focus-visible:ring-sidebar-ring" />
       </div>
     </aside>
   )

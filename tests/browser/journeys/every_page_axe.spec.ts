@@ -217,6 +217,8 @@ test.group('Accessibility: axe on every page (NFR-2)', (group) => {
     await page.waitForURL('**/staf/antar/tugas')
     assert.deepEqual(await checkPage(page, '/staf/antar/tugas'), [], '/staf/antar/tugas')
   })
+    // Seventeen staff pages at two widths take 50–60 s, close to the 60 s default (D154).
+    .timeout(90_000)
 
   test('owner pages', async ({ visit, assert }) => {
     const { completed } = await staffCustomerAndOrders()
