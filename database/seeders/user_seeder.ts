@@ -25,13 +25,6 @@ export function demoAccounts() {
       isActive: true,
     },
     {
-      label: 'Staf 2',
-      fullName: 'Ahmad Fauzi',
-      phone: normalizePhone('081387654321'),
-      role: Role.STAFF,
-      isActive: true,
-    },
-    {
       label: 'Pelanggan (semua status)',
       fullName: 'Rina Wulandari',
       phone: normalizePhone('082111223344'),
@@ -46,7 +39,7 @@ export function demoAccounts() {
       isActive: true,
     },
     {
-      label: 'Akun Nonaktif',
+      label: 'Staf nonaktif',
       fullName: 'Eko Wahyudi',
       phone: normalizePhone('087812345670'),
       role: Role.STAFF,

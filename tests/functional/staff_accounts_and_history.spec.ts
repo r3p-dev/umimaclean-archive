@@ -109,9 +109,15 @@ test.group('Staff Accounts & Staff History Functional (OWN-10, STAFF-16)', (grou
     client,
     assert,
   }) => {
-    const staffList = await User.query().where('role', Role.STAFF).orderBy('id', 'asc')
-    const staff1 = staffList[0]
-    const staff2 = staffList[1] ?? staffList[0]
+    const staff1 = await User.findByOrFail('role', Role.STAFF)
+    // The demo data has one active staff member; the other one exists only for this test.
+    const staff2 = await User.create({
+      fullName: 'Staf Lain',
+      phone: '6281200000777',
+      password: 'password123',
+      role: Role.STAFF,
+      isActive: true,
+    })
     const customer = await User.findByOrFail('role', Role.CUSTOMER)
 
     const guestRes = await client.get('/staf/riwayat').redirects(0)
@@ -144,14 +150,12 @@ test.group('Staff Accounts & Staff History Functional (OWN-10, STAFF-16)', (grou
     oldEvent.createdAt = DateTime.now().setZone('Asia/Jakarta').minus({ days: 10 })
     await oldEvent.save()
 
-    if (staff2.id !== staff1.id) {
-      await OrderEvent.create({
-        orderId: order.id,
-        actorId: staff2.id,
-        status: OrderStatus.IN_INSPECTION,
-        note: 'Milik staf lain',
-      })
-    }
+    await OrderEvent.create({
+      orderId: order.id,
+      actorId: staff2.id,
+      status: OrderStatus.IN_INSPECTION,
+      note: 'Milik staf lain',
+    })
 
     const res = await client.get('/staf/riwayat').loginAs(staff1).withInertia()
     res.assertStatus(200)
