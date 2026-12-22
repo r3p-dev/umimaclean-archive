@@ -1399,3 +1399,29 @@ exit 0
 - **`"Perbarui lokasi"` pill kept:** not on the board, retained as an outline pill to preserve existing STAFF-6 manual GPS refresh behavior.
 - **Badges retained:** `Terlambat` and `Dilewati hari ini` remain as badges so STAFF-3/STAFF-6 states stay clear.
 - **No new routing call, route, controller, service, or migration changes.**
+
+---
+
+## Stop 9 fix1: Top-bar side sheet and sequential trip actions
+
+Two owner design revisions applied after Stop 9 (decision **D156** in `docs/ARCHITECTURE.md` §7):
+
+1. **Phone navigation side sheet** (owner-authorized PRD edit in `docs/PRD/staff.md`): removed the bottom-docked `"Menu"` bar and its `pb-18`/`pb-24` spacing. `StaffTopBar` (`h-14`) now shows the logo, current screen title, and a 44 px round menu button (`bg-background`, `aria-label="Buka menu"`, `aria-expanded`) that opens `ui/sheet.tsx` from the right (`w-4/5 max-w-75`, `rounded-l-3xl`, header `"Menu"` + 44 px close button, seven pill items with active `bg-accent text-primary`, pinned separator + initials avatar + name + red `"Keluar"`). Choosing an item closes it. Desktop sidebar unchanged.
+2. **Sequential trip actions** (owner-authorized behavior change in `docs/PRD/staff.md` STAFF-4): `TripService.finishTrip` refuses when `tripArrivedAt` is null (409 `"Tandai sudah tiba dulu sebelum menyelesaikan tugas."`) for staff and owner alike; skip remains allowed before and after arrival. `trips_controller.ts` sends `arrivedAtLabel` (`HH.mm` in `Asia/Jakarta`). Before arrival the active trip shows a wide primary `"Sudah tiba"` (map-pin icon), a 52 px round `"Lewati"` icon button (`bg-destructive/10 text-destructive`, `aria-label="Lewati tugas ini"`), and `"Tekan saat sudah di lokasi. Foto bukti dibuka setelahnya."`; after arrival it shows `"✓ Tiba HH.MM"`, a wide primary `"Selesai jemput"` / `"Selesai antar"` (camera icon), and the same round `"Lewati"` button.
+3. **Demo seed data:** `database/seeders/order_seeder.ts` sets `tripArrivedAt` on the active `in_delivery` order while leaving `courier_en_route` null so both states are visible in dev.
+
+### Verification
+
+| Criterion | Status | Log |
+| --- | --- | --- |
+| Touched tests + screenshots (`trips.spec.ts`, `staff_trips_flow.spec.ts`, `m10b_stop1_flow.spec.ts`, `staff_journey.spec.ts`) | PASS | `tmp/evidence/M13/logs/stop9-fix1-tests.log` |
+| Full check (`npm run check && npm run knip`) | PASS (with rerun below) | `tmp/evidence/M13/logs/stop9-fix1-check.log`, `tmp/evidence/M13/logs/stop9-fix1-rerun.log` |
+
+In `stop9-fix1-check`: `ok   lint (47s)`, `ok   typecheck (16s)`, `Tests  532 passed, 2 failed (534)` (every axe group, `staff_journey`, `account_ui_flow`, `settings_flow`, and `thesis_toggles_flow` passed). The 2 failures were old test assumptions: `tests/unit/trip_service.spec.ts` (finished delivery without `markArrived`) and `tests/browser/journeys/keyboard_pass.spec.ts` (queried `/^Menu/` instead of `'Buka menu'`). After updating both, `stop9-fix1-rerun` exited `0` (unit + keyboard pass + lint + typecheck + knip).
+
+### Screenshots (Stop 9 fix1)
+
+- `tmp/evidence/M13/screenshots/staff-pickup-active-360.png` — 360 px active pickup before arrival: `h-14` top bar with hamburger button (no bottom bar), wide `"Sudah tiba"`, 52 px round `"Lewati"` icon button, and helper line underneath.
+- `tmp/evidence/M13/screenshots/stop9-fix1-pickup-arrived-360.png` — 360 px active pickup after arrival: `"Tiba 10.00"` chip, wide `"Selesai jemput"` (camera icon), and round `"Lewati"` icon button.
+- `tmp/evidence/M13/screenshots/m10b-stop1-staff-menu-sheet-360.png` — 360 px open right-side menu sheet: `rounded-l-3xl`, `"Menu"` + close button, 7 pill items (active `Beranda` in `bg-accent text-primary`), separator + avatar/name + red `"Keluar"` pinned at bottom.
+- `tmp/evidence/M13/screenshots/staff-pickup-active-1440.png` — 1440 px active pickup: unchanged dark sidebar, two-column layout with sequential `"Sudah tiba"` and round `"Lewati"` button.

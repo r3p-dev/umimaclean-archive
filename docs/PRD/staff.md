@@ -1,6 +1,6 @@
 # Staff
 
-3–4 people, all equal: every staff member does courier trips and shop work, sees the same queues, and has their own account. Staff screens are designed for a phone. On a phone, navigation is a **menu sheet** docked at the bottom of every staff screen: tapping it opens the full menu (**Beranda, Jemput, Proses, Antar, Transaksi baru, Riwayat, Profil** and **Keluar**), and choosing an item closes it. On a wide screen the same items sit in a sidebar. The owner can use every staff screen too.
+3–4 people, all equal: every staff member does courier trips and shop work, sees the same queues, and has their own account. Staff screens are designed for a phone. On a phone, a menu button in the top bar opens the full menu as a side sheet (**Beranda, Jemput, Proses, Antar, Transaksi baru, Riwayat, Profil** and **Keluar**), and choosing an item closes it. On a wide screen the same items sit in a sidebar. The owner can use every staff screen too.
 
 ---
 
@@ -14,7 +14,7 @@
 - **STAFF-3** Two queues: **Jemput** (orders `awaiting_pickup`) and **Antar** (orders `ready_for_delivery`). There is **one active trip per queue at a time for the whole team**: while someone has an active pickup, no one can start another pickup until it is finished or skipped (same for deliveries). Every staff member sees who holds the active trip; only that staff member or the owner can finish or skip it. If the owner cancels that order, the trip ends (`owner.md` OWN-3).
 - **STAFF-4** Trip steps:
   - **start** → `courier_en_route` (pickup, sends the "courier on the way" message) or `in_delivery` (delivery);
-  - **arrived** → only logged;
+  - **arrived** → logged; finish is possible only after arrived;
   - **finish** with a **required proof photo** (PHOTO-1): pickup → `picked_up`; delivery → `completed`, with the name of who received it;
   - **skip** with a reason from STAFF-5 and an optional note → back to `awaiting_pickup` / `ready_for_delivery`; the reason appears on the timeline.
 - **STAFF-5** Skip reasons: "Pelanggan tidak bisa dihubungi (±15 menit)", "Pelanggan tidak ada di lokasi", "Jalan ditutup / masalah rute", "Lokasi tidak bisa diakses", "Kendaraan bermasalah", "Lainnya".
