@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { parsePage, parsePerPage } from '#helpers/pagination'
 import PaymentService from '#services/payment_service'
 import {
   reconciliationFilterValidator,
@@ -15,15 +16,15 @@ export default class PaymentReconciliationController {
    * Lists recent QRIS charges and unresolved flagged payments for `/admin/rekonsiliasi` (OWN-5).
    */
   async index({ request, inertia }: HttpContext) {
-    const rawPage = Number(request.input('page', 1))
-    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1
+    const page = parsePage(request.input('page'))
+    const perPage = parsePerPage(request.input('per'))
     const { filter } = await reconciliationFilterValidator.validate({
       filter: request.input('filter'),
     })
 
     const reconciliation = await this.paymentService.listReconciliationPayments({
       page,
-      perPage: 25,
+      perPage,
       filter,
     })
 

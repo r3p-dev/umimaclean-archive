@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { parsePage, parsePerPage } from '#helpers/pagination'
 import PriceListService from '#services/price_list_service'
 import ServiceTransformer from '#transformers/service_transformer'
 import {
@@ -19,13 +20,13 @@ export default class ServicesController {
       typeof rawKind === 'string' && ['shoe', 'bag', 'helmet', 'addon'].includes(rawKind)
         ? rawKind
         : 'shoe'
-    const rawPage = Number(request.input('page', 1))
-    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1
+    const page = parsePage(request.input('page'))
+    const perPage = parsePerPage(request.input('per'))
 
     const result = await this.priceListService.listOwnerServices({
       kind,
       page,
-      perPage: 25,
+      perPage,
     })
 
     return inertia.render('admin/services', {

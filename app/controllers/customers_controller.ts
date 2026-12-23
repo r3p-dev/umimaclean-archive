@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { parsePage, parsePerPage } from '#helpers/pagination'
 import OwnerReportService from '#services/owner_report_service'
 import ReminderService from '#services/reminder_service'
 import { customerIdsValidator } from '#validators/customer_reminder_validator'
@@ -16,14 +17,15 @@ export default class CustomersController {
     const segment = request.input('segment') as string | undefined
     const rawThreshold = Number(request.input('threshold'))
     const threshold = [30, 60, 90, 180].includes(rawThreshold) ? rawThreshold : null
-    const page = Number(request.input('page') ?? 1) || 1
+    const page = parsePage(request.input('page'))
+    const perPage = parsePerPage(request.input('per'))
 
     const customers = await this.ownerReportService.listCustomers({
       search: search ?? null,
       segment: segment ?? 'all',
       thresholdDays: threshold,
       page,
-      perPage: 25,
+      perPage,
     })
 
     return inertia.render('admin/customers', {

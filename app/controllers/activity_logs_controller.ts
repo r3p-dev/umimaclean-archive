@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { ActivityCategoryLabel } from '#enums/activity_category_enum'
+import { parsePage, parsePerPage } from '#helpers/pagination'
 import OwnerReportService from '#services/owner_report_service'
 
 @inject()
@@ -14,13 +15,13 @@ export default class ActivityLogsController {
     const rawCategory = request.input('category')
     const category =
       typeof rawCategory === 'string' && rawCategory.trim() ? rawCategory.trim() : null
-    const rawPage = Number(request.input('page', 1))
-    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1
+    const page = parsePage(request.input('page'))
+    const perPage = parsePerPage(request.input('per'))
 
     const logs = await this.ownerReportService.listActivityLogs({
       category,
       page,
-      perPage: 25,
+      perPage,
     })
 
     const categories = Object.entries(ActivityCategoryLabel).map(([value, label]) => ({

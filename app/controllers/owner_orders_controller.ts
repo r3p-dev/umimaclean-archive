@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { OrderSourceLabel } from '#enums/order_source_enum'
 import { OrderStage } from '#enums/order_status_enum'
+import { parsePage, parsePerPage } from '#helpers/pagination'
 import OrderService from '#services/order_service'
 import PaymentService from '#services/payment_service'
 import {
@@ -36,12 +37,11 @@ export default class OwnerOrdersController {
     const rawStage = request.input('stage')
     const rawSource = request.input('source')
     const rawSearch = request.input('search')
-    const rawPage = Number(request.input('page', 1))
-
     const stage = typeof rawStage === 'string' && rawStage.trim() ? rawStage.trim() : null
     const source = typeof rawSource === 'string' && rawSource.trim() ? rawSource.trim() : null
     const search = typeof rawSearch === 'string' && rawSearch.trim() ? rawSearch.trim() : null
-    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1
+    const page = parsePage(request.input('page'))
+    const perPage = parsePerPage(request.input('per'))
 
     const { pelanggan: customerId } = await ownerOrderCustomerFilterValidator.validate({
       pelanggan: request.input('pelanggan'),
@@ -53,7 +53,7 @@ export default class OwnerOrdersController {
       search,
       customerId: customerId ?? null,
       page,
-      perPage: 25,
+      perPage,
     })
 
     const sources = Object.entries(OrderSourceLabel).map(([value, label]) => ({

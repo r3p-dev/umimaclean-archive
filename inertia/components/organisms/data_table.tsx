@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react'
 import { Link } from '@adonisjs/inertia/react'
+import { router } from '@inertiajs/react'
 import { cn } from 'cn'
 import { buttonVariants } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
+import { NativeSelect } from '~/components/ui/native_select'
+
+const PER_PAGE_OPTIONS = [10, 25, 50] as const
 
 export type PaginationMeta = {
   currentPage: number
@@ -75,15 +79,18 @@ export function PaginationFooter({
   pageHref,
   only,
   onNavigate,
+  showPerPage = true,
   className,
 }: {
   meta: PaginationMeta
   pageHref: (page: number) => string
   only?: string[]
   onNavigate?: () => void
+  showPerPage?: boolean
   className?: string
 }) {
-  if (meta.lastPage <= 1) {
+  const canChangePerPage = showPerPage && meta.total > PER_PAGE_OPTIONS[0]
+  if (meta.lastPage <= 1 && !canChangePerPage) {
     return null
   }
 
@@ -93,89 +100,133 @@ export function PaginationFooter({
   const hasPrev = meta.currentPage > 1
   const hasNext = meta.currentPage < meta.lastPage
 
+  function withPer(href: string, per: number): string {
+    const [path, query = ''] = href.split('?')
+    const qs = new URLSearchParams(query)
+    if (per === 25) {
+      qs.delete('per')
+    } else {
+      qs.set('per', String(per))
+    }
+    const next = qs.toString()
+    return next ? `${path}?${next}` : path
+  }
+
+  function handlePerPageChange(nextPer: number) {
+    onNavigate?.()
+    router.get(withPer(pageHref(1), nextPer), {}, { only, preserveScroll: false })
+  }
+
   return (
     <nav
       aria-label="Navigasi halaman"
       className={cn('flex flex-wrap items-center justify-between gap-3 pt-4 text-sm', className)}
     >
-      <p className="hidden text-muted-foreground md:block">
-        Menampilkan {start}–{end} dari {meta.total}
-      </p>
-
-      <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end">
-        {hasPrev ? (
-          <Link
-            href={pageHref(meta.currentPage - 1)}
-            only={only}
-            preserveScroll={false}
-            onClick={onNavigate}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            Sebelumnya
-          </Link>
-        ) : (
-          <span
-            aria-disabled="true"
-            className={cn(buttonVariants({ variant: 'outline' }), 'pointer-events-none opacity-50')}
-          >
-            Sebelumnya
-          </span>
-        )}
-
-        <span className="text-sm font-medium text-muted-foreground md:hidden">
-          Hal. {meta.currentPage} dari {meta.lastPage}
-        </span>
-
-        <div className="hidden items-center gap-1 md:flex">
-          {tokens.map((token, idx) =>
-            token === 'ellipsis' ? (
-              <span
-                key={`gap-${idx}`}
-                aria-hidden="true"
-                className="inline-flex min-h-11 min-w-8 items-center justify-center text-muted-foreground"
-              >
-                …
-              </span>
-            ) : (
-              <Link
-                key={token}
-                href={pageHref(token)}
-                only={only}
-                preserveScroll={false}
-                onClick={onNavigate}
-                aria-current={token === meta.currentPage ? 'page' : undefined}
-                className={cn(
-                  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  token === meta.currentPage
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-foreground/15 bg-card text-foreground hover:bg-muted'
-                )}
-              >
-                {token}
-              </Link>
-            )
-          )}
-        </div>
-
-        {hasNext ? (
-          <Link
-            href={pageHref(meta.currentPage + 1)}
-            only={only}
-            preserveScroll={false}
-            onClick={onNavigate}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            Berikutnya
-          </Link>
-        ) : (
-          <span
-            aria-disabled="true"
-            className={cn(buttonVariants({ variant: 'outline' }), 'pointer-events-none opacity-50')}
-          >
-            Berikutnya
-          </span>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="hidden text-muted-foreground md:block">
+          Menampilkan {start}–{end} dari {meta.total}
+        </p>
+        {canChangePerPage && (
+          <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Tampilkan</span>
+            <NativeSelect
+              aria-label="Jumlah baris per halaman"
+              value={String(meta.perPage)}
+              onChange={(event) => handlePerPageChange(Number(event.target.value))}
+              className="h-11 w-20"
+            >
+              {PER_PAGE_OPTIONS.map((option) => (
+                <option key={option} value={String(option)}>
+                  {option}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
         )}
       </div>
+
+      {meta.lastPage > 1 && (
+        <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end">
+          {hasPrev ? (
+            <Link
+              href={withPer(pageHref(meta.currentPage - 1), meta.perPage)}
+              only={only}
+              preserveScroll={false}
+              onClick={onNavigate}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Sebelumnya
+            </Link>
+          ) : (
+            <span
+              aria-disabled="true"
+              className={cn(
+                buttonVariants({ variant: 'outline' }),
+                'pointer-events-none opacity-50'
+              )}
+            >
+              Sebelumnya
+            </span>
+          )}
+
+          <span className="text-sm font-medium text-muted-foreground md:hidden">
+            Hal. {meta.currentPage} dari {meta.lastPage}
+          </span>
+
+          <div className="hidden items-center gap-1 md:flex">
+            {tokens.map((token, idx) =>
+              token === 'ellipsis' ? (
+                <span
+                  key={`gap-${idx}`}
+                  aria-hidden="true"
+                  className="inline-flex min-h-11 min-w-8 items-center justify-center text-muted-foreground"
+                >
+                  …
+                </span>
+              ) : (
+                <Link
+                  key={token}
+                  href={withPer(pageHref(token), meta.perPage)}
+                  only={only}
+                  preserveScroll={false}
+                  onClick={onNavigate}
+                  aria-current={token === meta.currentPage ? 'page' : undefined}
+                  className={cn(
+                    'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    token === meta.currentPage
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-foreground/15 bg-card text-foreground hover:bg-muted'
+                  )}
+                >
+                  {token}
+                </Link>
+              )
+            )}
+          </div>
+
+          {hasNext ? (
+            <Link
+              href={withPer(pageHref(meta.currentPage + 1), meta.perPage)}
+              only={only}
+              preserveScroll={false}
+              onClick={onNavigate}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Berikutnya
+            </Link>
+          ) : (
+            <span
+              aria-disabled="true"
+              className={cn(
+                buttonVariants({ variant: 'outline' }),
+                'pointer-events-none opacity-50'
+              )}
+            >
+              Berikutnya
+            </span>
+          )}
+        </div>
+      )}
     </nav>
   )
 }
