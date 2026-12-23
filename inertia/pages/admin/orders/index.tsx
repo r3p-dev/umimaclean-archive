@@ -9,14 +9,15 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import { cn } from 'cn'
-import type { OwnerOrderListPage } from '#services/order_service'
+import type { OwnerOrderListItem, OwnerOrderListPage } from '#services/order_service'
 import { urlFor } from '~/client'
 import Note from '~/components/atoms/note'
 import OrderStatusBadge from '~/components/atoms/order_status_badge'
 import LiveConnectionNotice from '~/components/molecules/live_connection_notice'
+import BulkActionBar from '~/components/organisms/bulk_action_bar'
+import DataTable, { buildPageHref, type DataTableColumn } from '~/components/organisms/data_table'
 import OwnerLayout from '~/components/templates/owner_layout'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
 import {
   Dialog,
   DialogClose,
@@ -81,6 +82,7 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
     search?: string
     pelanggan?: string
   }) {
+    setSelectedIds([])
     const stage = next.stage !== undefined ? next.stage : filters.stage
     const source = next.source !== undefined ? next.source : filters.source
     const search = next.search !== undefined ? next.search : filters.search
@@ -110,6 +112,10 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
           : [...current, orderId]
         : current.filter((id) => id !== orderId)
     )
+  }
+
+  function toggleAll(checked: boolean) {
+    setSelectedIds(checked ? orders.items.map((item) => item.id) : [])
   }
 
   function handleBulkCancelSubmit(event: SyntheticEvent) {
@@ -147,16 +153,53 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
     )
   }
 
-  function pageHref(targetPage: number): string {
-    const params = new URLSearchParams()
-    if (filters.stage) params.set('stage', filters.stage)
-    if (filters.source) params.set('source', filters.source)
-    if (filters.search) params.set('search', filters.search)
-    if (filters.pelanggan) params.set('pelanggan', filters.pelanggan)
-    if (targetPage > 1) params.set('page', String(targetPage))
-    const query = params.toString()
-    return query ? `${baseUrl}?${query}` : baseUrl
-  }
+  const columns: DataTableColumn<OwnerOrderListItem>[] = [
+    {
+      key: 'number',
+      header: 'Nomor',
+      cellClassName: 'whitespace-nowrap',
+      render: (item) => (
+        <Link
+          route="admin.orders.show"
+          routeParams={{ id: item.id }}
+          className="font-mono font-bold text-primary underline-offset-4 hover:underline"
+        >
+          {item.number}
+        </Link>
+      ),
+    },
+    {
+      key: 'customer',
+      header: 'Pelanggan',
+      render: (item) => (
+        <div className="flex flex-col">
+          <span className="font-semibold text-foreground">{item.customerName}</span>
+          <time dateTime={item.createdAtIso} className="text-xs text-muted-foreground">
+            {item.shortCreatedAtLabel}
+          </time>
+        </div>
+      ),
+    },
+    {
+      key: 'source',
+      header: 'Sumber',
+      cellClassName: 'whitespace-nowrap text-muted-foreground',
+      render: (item) => sourceDisplayLabel(item.source, item.sourceLabel),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cellClassName: 'whitespace-nowrap',
+      render: (item) => <OrderStatusBadge status={item.status} />,
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      headerClassName: 'text-right',
+      cellClassName: 'text-right font-bold whitespace-nowrap text-foreground tabular-nums',
+      render: (item) => (item.billTotal !== null ? formatRupiah(item.billTotal) : '–'),
+    },
+  ]
 
   const stageCounts = orders.stageCounts as Record<string, number>
 
@@ -164,7 +207,7 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
     <>
       <Head title="Pesanan Pemilik" />
 
-      <div className="flex flex-col gap-5">
+      <div className={cn('flex flex-col gap-5', selectedIds.length > 0 && 'pb-36 md:pb-28')}>
         <header className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl leading-tight font-bold tracking-tight md:text-4xl">Pesanan</h1>
@@ -346,60 +389,17 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
           </nav>
         </div>
 
-        {selectedIds.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-sidebar px-5 py-3.5 text-sidebar-accent-foreground">
-            <p className="text-sm font-semibold">{selectedIds.length} pesanan dipilih</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 border-sidebar-border bg-transparent text-sidebar-accent-foreground hover:bg-sidebar-accent"
-                isDisabled={isSubmitting}
-                onPress={() => setSelectedIds([])}
-              >
-                Batal pilih
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 border-sidebar-border bg-transparent text-sidebar-accent-foreground hover:bg-sidebar-accent"
-                isDisabled={isSubmitting}
-                onPress={() => handleBulkMove('in_inspection')}
-              >
-                Pindah ke Periksa
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 border-sidebar-border bg-transparent text-sidebar-accent-foreground hover:bg-sidebar-accent"
-                isDisabled={isSubmitting}
-                onPress={() => handleBulkMove('completed')}
-              >
-                Pindah ke Selesai
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                className="min-h-11"
-                isDisabled={isSubmitting}
-                onPress={() => {
-                  setBulkReason('')
-                  setBulkReasonError(null)
-                  setBulkCancelOpen(true)
-                }}
-              >
-                Batalkan terpilih
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <section className="overflow-hidden rounded-3xl bg-card">
-          {orders.items.length === 0 ? (
+        <DataTable
+          items={orders.items}
+          getKey={(item) => item.id}
+          columns={columns}
+          selection={{
+            selectedIds,
+            onToggle: toggleSelection,
+            onToggleAll: toggleAll,
+            getRowLabel: (item) => `Pilih pesanan ${item.number}`,
+          }}
+          empty={
             <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
               <div className="flex size-12 items-center justify-center rounded-full bg-accent text-primary">
                 <IconReceipt aria-hidden="true" className="size-6" />
@@ -409,168 +409,94 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
                 Coba ubah filter tahap, sumber, atau kata kunci pencarian.
               </p>
             </div>
-          ) : (
-            <>
-              <div className="hidden overflow-x-auto md:block">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs font-semibold text-muted-foreground">
-                      <th className="w-12 py-3.5 pl-5">
-                        <span className="sr-only">Pilih</span>
-                      </th>
-                      <th className="py-3.5 pr-4">Nomor</th>
-                      <th className="py-3.5 pr-4">Pelanggan</th>
-                      <th className="py-3.5 pr-4">Sumber</th>
-                      <th className="py-3.5 pr-4">Status</th>
-                      <th className="py-3.5 pr-6 text-right">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {orders.items.map((item) => {
-                      const isSelected = selectedIds.includes(item.id)
-                      return (
-                        <tr key={item.id} className="hover:bg-muted/40">
-                          <td className="py-3.5 pl-5">
-                            <Checkbox
-                              aria-label={`Pilih pesanan ${item.number}`}
-                              isSelected={isSelected}
-                              onChange={(checked) => toggleSelection(item.id, checked)}
-                            />
-                          </td>
-                          <td className="py-3.5 pr-4 whitespace-nowrap">
-                            <Link
-                              route="admin.orders.show"
-                              routeParams={{ id: item.id }}
-                              className="font-mono font-bold text-primary underline-offset-4 hover:underline"
-                            >
-                              {item.number}
-                            </Link>
-                          </td>
-                          <td className="py-3.5 pr-4">
-                            <div className="flex flex-col">
-                              <span className="font-semibold text-foreground">
-                                {item.customerName}
-                              </span>
-                              <time
-                                dateTime={item.createdAtIso}
-                                className="text-xs text-muted-foreground"
-                              >
-                                {item.shortCreatedAtLabel}
-                              </time>
-                            </div>
-                          </td>
-                          <td className="py-3.5 pr-4 whitespace-nowrap text-muted-foreground">
-                            {sourceDisplayLabel(item.source, item.sourceLabel)}
-                          </td>
-                          <td className="py-3.5 pr-4 whitespace-nowrap">
-                            <OrderStatusBadge status={item.status} />
-                          </td>
-                          <td className="py-3.5 pr-6 text-right font-bold whitespace-nowrap text-foreground tabular-nums">
-                            {item.billTotal !== null ? formatRupiah(item.billTotal) : '–'}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+          }
+          pagination={{
+            meta: orders.meta,
+            only: ['orders'],
+            onNavigate: () => setSelectedIds([]),
+            pageHref: (page) =>
+              buildPageHref(
+                baseUrl,
+                {
+                  stage: filters.stage,
+                  source: filters.source,
+                  search: filters.search,
+                  pelanggan: filters.pelanggan,
+                },
+                page
+              ),
+          }}
+          renderMobileRow={(item, checkbox) => (
+            <div className="flex items-start gap-3">
+              {checkbox}
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <Link
+                    route="admin.orders.show"
+                    routeParams={{ id: item.id }}
+                    className="font-mono text-sm font-bold text-primary underline-offset-4 hover:underline"
+                  >
+                    {item.number}
+                  </Link>
+                  <span className="text-sm font-bold text-foreground tabular-nums">
+                    {item.billTotal !== null ? formatRupiah(item.billTotal) : '–'}
+                  </span>
+                </div>
+                <span className="truncate text-sm font-semibold text-foreground">
+                  {item.customerName}
+                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <time dateTime={item.createdAtIso} className="text-xs text-muted-foreground">
+                    {item.shortCreatedAtLabel}
+                  </time>
+                  <OrderStatusBadge status={item.status} className="shrink-0" />
+                </div>
               </div>
-
-              <ul className="divide-y divide-border md:hidden">
-                {orders.items.map((item) => {
-                  const isSelected = selectedIds.includes(item.id)
-                  return (
-                    <li key={item.id} className="flex items-start gap-3 px-4 py-3.5">
-                      <div className="flex min-h-11 min-w-11 shrink-0 items-center justify-center">
-                        <Checkbox
-                          aria-label={`Pilih pesanan ${item.number}`}
-                          isSelected={isSelected}
-                          onChange={(checked) => toggleSelection(item.id, checked)}
-                        />
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <Link
-                            route="admin.orders.show"
-                            routeParams={{ id: item.id }}
-                            className="font-mono text-sm font-bold text-primary underline-offset-4 hover:underline"
-                          >
-                            {item.number}
-                          </Link>
-                          <span className="text-sm font-bold text-foreground tabular-nums">
-                            {item.billTotal !== null ? formatRupiah(item.billTotal) : '–'}
-                          </span>
-                        </div>
-                        <span className="truncate text-sm font-semibold text-foreground">
-                          {item.customerName}
-                        </span>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <time
-                            dateTime={item.createdAtIso}
-                            className="text-xs text-muted-foreground"
-                          >
-                            {item.shortCreatedAtLabel}
-                          </time>
-                          <OrderStatusBadge status={item.status} className="shrink-0" />
-                        </div>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            </>
-          )}
-        </section>
-
-        {orders.meta.lastPage > 1 && (
-          <nav
-            aria-label="Navigasi halaman pesanan"
-            className="flex flex-wrap items-center justify-between gap-3"
-          >
-            <p className="text-sm text-muted-foreground">
-              Halaman {orders.meta.currentPage} dari {orders.meta.lastPage} ({orders.meta.total}{' '}
-              pesanan)
-            </p>
-            <div className="flex items-center gap-2">
-              {orders.meta.currentPage > 1 ? (
-                <Link
-                  href={pageHref(orders.meta.currentPage - 1)}
-                  className={buttonVariants({ variant: 'outline' })}
-                >
-                  Sebelumnya
-                </Link>
-              ) : (
-                <span
-                  aria-disabled="true"
-                  className={cn(
-                    buttonVariants({ variant: 'outline' }),
-                    'pointer-events-none opacity-50'
-                  )}
-                >
-                  Sebelumnya
-                </span>
-              )}
-              {orders.meta.currentPage < orders.meta.lastPage ? (
-                <Link
-                  href={pageHref(orders.meta.currentPage + 1)}
-                  className={buttonVariants({ variant: 'outline' })}
-                >
-                  Berikutnya
-                </Link>
-              ) : (
-                <span
-                  aria-disabled="true"
-                  className={cn(
-                    buttonVariants({ variant: 'outline' }),
-                    'pointer-events-none opacity-50'
-                  )}
-                >
-                  Berikutnya
-                </span>
-              )}
             </div>
-          </nav>
-        )}
+          )}
+        />
       </div>
+
+      <BulkActionBar
+        count={selectedIds.length}
+        onClear={() => setSelectedIds([])}
+        isDisabled={isSubmitting}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 border-sidebar-border bg-transparent text-sidebar-accent-foreground hover:bg-sidebar-accent"
+          isDisabled={isSubmitting}
+          onPress={() => handleBulkMove('in_inspection')}
+        >
+          Pindah ke Periksa
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 border-sidebar-border bg-transparent text-sidebar-accent-foreground hover:bg-sidebar-accent"
+          isDisabled={isSubmitting}
+          onPress={() => handleBulkMove('completed')}
+        >
+          Pindah ke Selesai
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-11 bg-red-500/20 font-semibold text-red-200 hover:bg-red-500/30"
+          isDisabled={isSubmitting}
+          onPress={() => {
+            setBulkReason('')
+            setBulkReasonError(null)
+            setBulkCancelOpen(true)
+          }}
+        >
+          Batalkan terpilih
+        </Button>
+      </BulkActionBar>
 
       <Dialog isOpen={bulkCancelOpen} onOpenChange={setBulkCancelOpen}>
         <DialogHeader>

@@ -1,21 +1,18 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Head, router } from '@inertiajs/react'
-import {
-  IconCheck,
-  IconDots,
-  IconPencil,
-  IconPlus,
-  IconSearch,
-  IconTag,
-  IconTrash,
-  IconX,
-} from '@tabler/icons-react'
+import { IconPencil, IconPlus, IconTag, IconTrash } from '@tabler/icons-react'
 import { cn } from 'cn'
+import type { Data } from '@generated/data'
+import { urlFor } from '~/client'
 import CsrfField from '~/components/atoms/csrf_field'
-import OwnerPageHeader from '~/components/organisms/owner_page_header'
+import BulkActionBar from '~/components/organisms/bulk_action_bar'
+import DataTable, {
+  buildPageHref,
+  type DataTableColumn,
+  type PaginationMeta,
+} from '~/components/organisms/data_table'
 import OwnerLayout from '~/components/templates/owner_layout'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
   Dialog,
@@ -25,15 +22,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown_menu'
 import { Field, FieldDescription, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { NativeSelect } from '~/components/ui/native_select'
 import { Switch } from '~/components/ui/switch'
 import { Textarea } from '~/components/ui/textarea'
-import { ItemKind, ItemKindLabel, ServiceType, ServiceTypeLabel } from '~/lib/service_enums'
-import type { Data } from '@generated/data'
 import { formatRupiah } from '~/lib/format'
+import { ItemKind, ItemKindLabel, ServiceType, ServiceTypeLabel } from '~/lib/service_enums'
 import { FULL_SCREEN_ON_PHONE } from '~/lib/ui/dialog_layouts'
 
 export type ServiceItem = Data.Service
@@ -60,58 +55,58 @@ const DEFAULT_FORM: ServiceFormState = {
   isActive: true,
 }
 
-export default function AdminServices({ services }: { services: ServiceItem[] }) {
-  const [search, setSearch] = useState('')
-  const [typeFilter, setTypeFilter] = useState<'all' | ServiceType>('all')
-  const [kindFilter, setKindFilter] = useState<'all' | ItemKind>('all')
-  const [showInactive, setShowInactive] = useState(true)
-  const [selectedIds, setSelectedIds] = useState<number[]>([])
+const KIND_PILLS: Array<{ key: string; label: string }> = [
+  { key: 'shoe', label: 'Sepatu' },
+  { key: 'bag', label: 'Tas' },
+  { key: 'helmet', label: 'Helm' },
+  { key: 'addon', label: 'Tambahan' },
+]
 
+export default function AdminServices({
+  services,
+  meta,
+  filters,
+}: {
+  services: ServiceItem[]
+  meta: PaginationMeta
+  filters: { kind: string }
+}) {
+  const baseUrl = urlFor('admin.services.index')
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [formOpen, setFormOpen] = useState(false)
   const [editingService, setEditingService] = useState<ServiceItem | null>(null)
   const [formState, setFormState] = useState<ServiceFormState>(DEFAULT_FORM)
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
-
   const [deletingService, setDeletingService] = useState<ServiceItem | null>(null)
 
-  const activeCount = useMemo(() => services.filter((s) => s.isActive).length, [services])
-
-  const filteredServices = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return services.filter((s) => {
-      if (!showInactive && !s.isActive) return false
-      if (typeFilter !== 'all' && s.type !== typeFilter) return false
-      if (kindFilter !== 'all' && !s.itemKinds.includes(kindFilter)) return false
-      if (q && !s.name.toLowerCase().includes(q) && !s.description.toLowerCase().includes(q)) {
-        return false
-      }
-      return true
-    })
-  }, [services, search, typeFilter, kindFilter, showInactive])
-
-  const allVisibleSelected =
-    filteredServices.length > 0 && filteredServices.every((s) => selectedIds.includes(s.id))
-
-  function handleSelectAll() {
-    if (allVisibleSelected) {
-      const visibleIds = new Set(filteredServices.map((s) => s.id))
-      setSelectedIds((prev) => prev.filter((id) => !visibleIds.has(id)))
-    } else {
-      const newIds = new Set([...selectedIds, ...filteredServices.map((s) => s.id)])
-      setSelectedIds(Array.from(newIds))
-    }
+  function applyKind(kind: string) {
+    setSelectedIds([])
+    router.get(baseUrl, { jenis: kind }, { preserveState: true, preserveScroll: true })
   }
 
-  function handleToggleRow(id: number) {
+  function handleToggleRow(id: number, checked: boolean) {
     setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((item) => item !== id)
     )
+  }
+
+  function handleToggleAll(checked: boolean) {
+    setSelectedIds(checked ? services.map((s) => s.id) : [])
   }
 
   function handleOpenCreate() {
     setEditingService(null)
-    setFormState(DEFAULT_FORM)
+    setFormState({
+      ...DEFAULT_FORM,
+      type: filters.kind === 'addon' ? ServiceType.ADDON : ServiceType.MAIN,
+      itemKinds:
+        filters.kind === 'bag'
+          ? [ItemKind.BAG]
+          : filters.kind === 'helmet'
+            ? [ItemKind.HELMET]
+            : [ItemKind.SHOE],
+    })
     setFormErrors({})
     setFormOpen(true)
   }
@@ -193,409 +188,281 @@ export default function AdminServices({ services }: { services: ServiceItem[] })
 
   function handleBulkToggle(isActive: boolean) {
     if (selectedIds.length === 0) return
+    setIsSubmitting(true)
     router.post(
       '/admin/layanan/bulk-toggle',
       { ids: selectedIds, isActive },
       {
         preserveScroll: true,
         onSuccess: () => setSelectedIds([]),
+        onFinish: () => setIsSubmitting(false),
       }
     )
   }
 
-  function handleDeleteConfirm() {
+  function handleConfirmDelete() {
     if (!deletingService) return
+    setIsSubmitting(true)
     router.delete(`/admin/layanan/${deletingService.id}`, {
       preserveScroll: true,
       onSuccess: () => {
         setDeletingService(null)
+        setFormOpen(false)
         setSelectedIds((prev) => prev.filter((id) => id !== deletingService.id))
       },
+      onFinish: () => setIsSubmitting(false),
     })
   }
 
-  function handleDeactivateInstead() {
-    if (!deletingService) return
-    router.patch(
-      `/admin/layanan/${deletingService.id}/toggle`,
-      { isActive: false },
-      {
-        preserveScroll: true,
-        onSuccess: () => setDeletingService(null),
-      }
-    )
+  function priceLabel(service: ServiceItem) {
+    return `${service.isStartingFrom ? 'mulai ' : ''}${formatRupiah(service.price)}`
   }
+
+  const columns: DataTableColumn<ServiceItem>[] = [
+    {
+      key: 'name',
+      header: 'Layanan',
+      render: (service) => (
+        <button
+          type="button"
+          onClick={() => handleOpenEdit(service)}
+          className={cn(
+            'cursor-pointer text-left font-semibold outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50',
+            service.isActive ? 'text-foreground' : 'text-muted-foreground'
+          )}
+        >
+          {service.name}
+        </button>
+      ),
+    },
+    {
+      key: 'price',
+      header: 'Harga',
+      headerClassName: 'text-right',
+      cellClassName: 'text-right font-bold whitespace-nowrap text-foreground tabular-nums',
+      render: (service) => priceLabel(service),
+    },
+    {
+      key: 'duration',
+      header: 'Durasi',
+      cellClassName: 'whitespace-nowrap text-muted-foreground',
+      render: (service) => `${service.estimatedDays} hari`,
+    },
+    {
+      key: 'active',
+      header: 'Aktif',
+      headerClassName: 'text-right',
+      cellClassName: 'text-right',
+      render: (service) => (
+        <div className="flex items-center justify-end gap-2">
+          <Switch
+            aria-label={`Aktifkan layanan ${service.name}`}
+            isSelected={service.isActive}
+            onChange={() => handleToggleActive(service)}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Ubah ${service.name}`}
+            onPress={() => handleOpenEdit(service)}
+          >
+            <IconPencil aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ]
 
   return (
     <>
-      <Head title="Kelola Layanan & Harga" />
-      <OwnerPageHeader
-        title="Layanan & Harga"
-        status={`${activeCount} aktif dari ${services.length} layanan terdaftar`}
-        actions={
-          <Button onPress={handleOpenCreate} className="gap-2">
-            <IconPlus className="size-4" />
-            Tambah Layanan
-          </Button>
-        }
-      />
+      <Head title="Layanan & Harga" />
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="relative flex items-center">
-            <IconSearch className="pointer-events-none absolute left-4.5 size-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Cari layanan..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-11"
-              aria-label="Cari layanan"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto">
-            <span className="text-xs font-medium text-muted-foreground">Jenis:</span>
-            <button
-              type="button"
-              onClick={() => setTypeFilter('all')}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                typeFilter === 'all'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
-              )}
-            >
-              Semua
-            </button>
-            <button
-              type="button"
-              onClick={() => setTypeFilter(ServiceType.MAIN)}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                typeFilter === ServiceType.MAIN
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
-              )}
-            >
-              Utama
-            </button>
-            <button
-              type="button"
-              onClick={() => setTypeFilter(ServiceType.ADDON)}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                typeFilter === ServiceType.ADDON
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
-              )}
-            >
-              Tambahan
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto">
-            <span className="text-xs font-medium text-muted-foreground">Kategori:</span>
-            <button
-              type="button"
-              onClick={() => setKindFilter('all')}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                kindFilter === 'all'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
-              )}
-            >
-              Semua
-            </button>
-            <button
-              type="button"
-              onClick={() => setKindFilter(ItemKind.SHOE)}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                kindFilter === ItemKind.SHOE
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
-              )}
-            >
-              Sepatu
-            </button>
-            <button
-              type="button"
-              onClick={() => setKindFilter(ItemKind.BAG)}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                kindFilter === ItemKind.BAG
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
-              )}
-            >
-              Tas
-            </button>
-            <button
-              type="button"
-              onClick={() => setKindFilter(ItemKind.HELMET)}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                kindFilter === ItemKind.HELMET
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
-              )}
-            >
-              Helm
-            </button>
-          </div>
-
-          <div className="flex items-center justify-start gap-2 sm:justify-end">
-            <Switch
-              isSelected={showInactive}
-              onChange={setShowInactive}
-              aria-label="Tampilkan layanan nonaktif"
-            />
-            <span className="text-xs font-medium text-muted-foreground">Tampilkan nonaktif</span>
-          </div>
-        </div>
-
-        {/* Bulk Action Bar */}
-        {selectedIds.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 p-2.5">
-            <span className="text-xs font-semibold text-foreground">
-              {selectedIds.length} layanan dipilih
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onPress={() => handleBulkToggle(true)}
-                className="h-8 gap-1 text-xs"
-              >
-                <IconCheck className="size-3.5 text-primary" />
-                Aktifkan
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onPress={() => handleBulkToggle(false)}
-                className="h-8 gap-1 text-xs"
-              >
-                <IconX className="size-3.5 text-destructive" />
-                Nonaktifkan
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onPress={() => setSelectedIds([])}
-                className="h-8 text-xs text-muted-foreground"
-              >
-                Batal
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Services Table (Desktop) & Cards (Mobile) */}
-      <section aria-labelledby="heading-daftar-layanan" className="flex flex-col gap-3">
-        <h2 id="heading-daftar-layanan" className="sr-only">
-          Daftar Layanan
-        </h2>
-
-        {filteredServices.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/50 p-12 text-center">
-            <IconTag className="size-8 text-muted-foreground" />
-            <h3 className="text-base font-semibold">Tidak ada layanan yang cocok</h3>
-            <p className="max-w-md text-sm text-muted-foreground">
-              Coba sesuaikan kata kunci pencarian atau tampilkan kembali layanan nonaktif.
+      <div className={cn('flex flex-col gap-5', selectedIds.length > 0 && 'pb-36 md:pb-28')}>
+        <header className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-3xl leading-tight font-bold tracking-tight md:text-4xl">
+              Layanan &amp; Harga
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Yang nonaktif tidak muncul di halaman pesan
             </p>
           </div>
-        ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-            {/* One compact row per service on every width (D107). */}
-            <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-semibold text-muted-foreground">
-              <Checkbox
-                isSelected={allVisibleSelected}
-                onChange={handleSelectAll}
-                aria-label="Pilih semua layanan"
-              />
-              <span className="flex-1">Layanan</span>
-              <span className="hidden w-20 text-right sm:block">Estimasi</span>
-              <span className="hidden w-24 text-right sm:block">Harga</span>
-              <span className="w-24 text-right">Aktif</span>
-            </div>
-            <ul className="divide-y divide-border">
-              {filteredServices.map((service) => {
-                const isSelected = selectedIds.includes(service.id)
-                const duration =
-                  service.estimatedDays > 0 ? `${service.estimatedDays} hari` : 'Langsung'
-                return (
-                  <li
-                    key={service.id}
-                    className={cn(
-                      'flex items-center gap-3 px-4 py-2.5 transition-colors',
-                      isSelected && 'bg-primary/5',
-                      !service.isActive && 'bg-muted/30'
-                    )}
-                  >
-                    <Checkbox
-                      isSelected={isSelected}
-                      onChange={() => handleToggleRow(service.id)}
-                      aria-label={`Pilih ${service.name}`}
-                    />
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={cn(
-                            'truncate font-medium',
-                            service.isActive ? 'text-foreground' : 'text-muted-foreground'
-                          )}
-                        >
-                          {service.name}
-                        </span>
-                        {service.isStartingFrom && (
-                          <Badge
-                            variant="outline"
-                            className="hidden shrink-0 text-xs sm:inline-flex"
-                          >
-                            Mulai dari
-                          </Badge>
-                        )}
-                      </div>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {/* Phones fold price and duration into this line; the name keeps its room. */}
-                        <span className="sm:hidden">
-                          {service.isStartingFrom && 'mulai dari '}
-                          {formatRupiah(service.price)} · {duration} ·{' '}
-                        </span>
-                        {ServiceTypeLabel[service.type]} ·{' '}
-                        {service.itemKinds.map((kind) => ItemKindLabel[kind]).join(', ')}
-                      </span>
-                    </div>
-                    <span className="hidden w-20 text-right text-sm text-muted-foreground sm:block">
-                      {duration}
-                    </span>
-                    <span className="hidden w-24 text-right text-sm font-semibold text-foreground sm:block">
-                      {formatRupiah(service.price)}
-                    </span>
-                    <div className="flex w-24 items-center justify-end gap-1">
-                      <Switch
-                        isSelected={service.isActive}
-                        onChange={() => handleToggleActive(service)}
-                        aria-label={`Status aktif ${service.name}`}
-                      />
-                      <DropdownMenuTrigger>
-                        <Button variant="ghost" size="icon" aria-label={`Menu ${service.name}`}>
-                          <IconDots aria-hidden="true" className="size-4" />
-                        </Button>
-                        <DropdownMenu placement="bottom end" className="w-auto min-w-36">
-                          <DropdownMenuItem onAction={() => handleOpenEdit(service)}>
-                            <IconPencil aria-hidden="true" />
-                            Ubah
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onAction={() => setDeletingService(service)}
-                          >
-                            <IconTrash aria-hidden="true" />
-                            Hapus
-                          </DropdownMenuItem>
-                        </DropdownMenu>
-                      </DropdownMenuTrigger>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )}
-      </section>
+          <Button type="button" className="shrink-0 gap-1.5" onPress={handleOpenCreate}>
+            <IconPlus aria-hidden="true" className="size-4.5" />
+            Tambah
+          </Button>
+        </header>
 
-      {/* Add / Edit Service Dialog */}
-      <Dialog
-        isOpen={formOpen}
-        onOpenChange={setFormOpen}
-        className={cn('max-h-[calc(100dvh-2rem)] overflow-y-auto', FULL_SCREEN_ON_PHONE)}
+        <nav
+          aria-label="Filter jenis layanan"
+          className="scrollbar-none flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {KIND_PILLS.map((pill) => {
+            const isActive = filters.kind === pill.key
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => applyKind(pill.key)}
+                className={cn(
+                  'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  isActive
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-foreground/15 bg-card text-foreground hover:bg-muted'
+                )}
+              >
+                {pill.label}
+              </button>
+            )
+          })}
+        </nav>
+
+        <DataTable
+          items={services}
+          getKey={(s) => s.id}
+          columns={columns}
+          selection={{
+            selectedIds,
+            onToggle: handleToggleRow,
+            onToggleAll: handleToggleAll,
+            getRowLabel: (s) => `Pilih layanan ${s.name}`,
+          }}
+          empty={
+            <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+              <div className="flex size-12 items-center justify-center rounded-full bg-accent text-primary">
+                <IconTag aria-hidden="true" className="size-6" />
+              </div>
+              <p className="font-semibold">Belum ada layanan</p>
+              <p className="text-sm text-muted-foreground">
+                Tambahkan layanan baru untuk kategori ini.
+              </p>
+            </div>
+          }
+          pagination={{
+            meta,
+            only: ['services', 'meta'],
+            onNavigate: () => setSelectedIds([]),
+            pageHref: (page) => buildPageHref(baseUrl, { jenis: filters.kind }, page),
+          }}
+          renderMobileRow={(service, checkbox) => (
+            <div className="flex items-center gap-3">
+              {checkbox}
+              <button
+                type="button"
+                onClick={() => handleOpenEdit(service)}
+                className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <span
+                  className={cn(
+                    'truncate text-sm font-semibold',
+                    service.isActive ? 'text-foreground' : 'text-muted-foreground'
+                  )}
+                >
+                  {service.name}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {priceLabel(service)} · {service.estimatedDays} hari
+                  {!service.isActive ? ' · nonaktif' : ''}
+                </span>
+              </button>
+              <Switch
+                aria-label={`Aktifkan layanan ${service.name}`}
+                isSelected={service.isActive}
+                onChange={() => handleToggleActive(service)}
+              />
+            </div>
+          )}
+        />
+      </div>
+
+      <BulkActionBar
+        count={selectedIds.length}
+        onClear={() => setSelectedIds([])}
+        isDisabled={isSubmitting}
       >
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 border-sidebar-border bg-transparent text-sidebar-accent-foreground hover:bg-sidebar-accent"
+          isDisabled={isSubmitting}
+          onPress={() => handleBulkToggle(true)}
+        >
+          Aktifkan semua
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 border-sidebar-border bg-transparent text-sidebar-accent-foreground hover:bg-sidebar-accent"
+          isDisabled={isSubmitting}
+          onPress={() => handleBulkToggle(false)}
+        >
+          Matikan semua
+        </Button>
+      </BulkActionBar>
+
+      <Dialog isOpen={formOpen} onOpenChange={setFormOpen} className={FULL_SCREEN_ON_PHONE}>
         <DialogHeader>
-          <DialogTitle>{editingService ? 'Ubah Layanan' : 'Tambah Layanan Baru'}</DialogTitle>
+          <DialogTitle>{editingService ? 'Ubah layanan' : 'Tambah layanan'}</DialogTitle>
           <DialogDescription>
-            {editingService
-              ? 'Perubahan tarif dan nama layanan akan tercatat dalam log aktivitas audit.'
-              : 'Layanan baru akan langsung tersedia di katalog dan daftar pilihan operasional.'}
+            Yang nonaktif tidak muncul di halaman pesan pelanggan.
           </DialogDescription>
         </DialogHeader>
-
         <form
           onSubmit={(e) => {
             e.preventDefault()
             handleFormSubmit()
           }}
-          className="flex flex-col gap-4"
+          className="mt-4 flex flex-col gap-4"
         >
           <CsrfField />
-
-          <Field className="gap-1.5">
-            <FieldLabel htmlFor="field-name">Nama Layanan</FieldLabel>
+          <Field data-invalid={formErrors.name ? true : undefined}>
+            <FieldLabel htmlFor="service-name">Nama layanan</FieldLabel>
             <Input
-              id="field-name"
+              id="service-name"
               value={formState.name}
-              onChange={(e) => setFormState((prev) => ({ ...prev, name: e.target.value }))}
-              placeholder="Contoh: Deep Clean Premium"
-              aria-invalid={formErrors.name ? true : undefined}
+              onChange={(e) => setFormState((s) => ({ ...s, name: e.target.value }))}
+              placeholder="Contoh: Mild, Hard, Unyellowing"
+              required
             />
             {formErrors.name && <FieldError>{formErrors.name}</FieldError>}
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="field-type">Jenis Layanan</FieldLabel>
-              <NativeSelect
-                id="field-type"
-                value={formState.type}
-                onChange={(e) =>
-                  setFormState((prev) => ({ ...prev, type: e.target.value as ServiceType }))
-                }
-              >
-                <option value={ServiceType.MAIN}>Layanan Utama (satu per barang)</option>
-                <option value={ServiceType.ADDON}>Layanan Tambahan (opsional)</option>
-              </NativeSelect>
-            </Field>
+          <Field>
+            <FieldLabel htmlFor="service-type">Tipe layanan</FieldLabel>
+            <NativeSelect
+              id="service-type"
+              value={formState.type}
+              onChange={(e) => setFormState((s) => ({ ...s, type: e.target.value as ServiceType }))}
+            >
+              {Object.values(ServiceType).map((type) => (
+                <option key={type} value={type}>
+                  {ServiceTypeLabel[type]}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
 
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="field-price">Harga (Rp)</FieldLabel>
-              <Input
-                id="field-price"
-                type="number"
-                min={0}
-                step={1000}
-                value={formState.price}
-                onChange={(e) =>
-                  setFormState((prev) => ({ ...prev, price: Number(e.target.value) }))
-                }
-                aria-invalid={formErrors.price ? true : undefined}
-              />
-              {formErrors.price && <FieldError>{formErrors.price}</FieldError>}
-            </Field>
-          </div>
-
-          <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-foreground">Kategori Barang</legend>
-            <div className="flex flex-wrap gap-4">
-              {[ItemKind.SHOE, ItemKind.BAG, ItemKind.HELMET].map((kind) => {
+          <Field data-invalid={formErrors.itemKinds ? true : undefined}>
+            <FieldLabel>Jenis barang</FieldLabel>
+            <div className="flex flex-wrap gap-3">
+              {Object.values(ItemKind).map((kind) => {
                 const checked = formState.itemKinds.includes(kind)
                 return (
                   <Checkbox
                     key={kind}
                     isSelected={checked}
-                    onChange={(selected) => {
-                      setFormState((prev) => ({
-                        ...prev,
-                        itemKinds: selected
-                          ? [...prev.itemKinds, kind]
-                          : prev.itemKinds.filter((k) => k !== kind),
+                    onChange={(next) =>
+                      setFormState((s) => ({
+                        ...s,
+                        itemKinds: next
+                          ? [...s.itemKinds, kind]
+                          : s.itemKinds.filter((item) => item !== kind),
                       }))
-                    }}
-                    aria-label={ItemKindLabel[kind]}
+                    }
                   >
                     {ItemKindLabel[kind]}
                   </Checkbox>
@@ -603,97 +470,118 @@ export default function AdminServices({ services }: { services: ServiceItem[] })
               })}
             </div>
             {formErrors.itemKinds && <FieldError>{formErrors.itemKinds}</FieldError>}
-          </fieldset>
+          </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="field-days">Estimasi Pengerjaan (Hari)</FieldLabel>
+            <Field data-invalid={formErrors.price ? true : undefined}>
+              <FieldLabel htmlFor="service-price">Harga (Rp)</FieldLabel>
               <Input
-                id="field-days"
+                id="service-price"
                 type="number"
                 min={0}
-                max={30}
+                value={formState.price}
+                onChange={(e) => setFormState((s) => ({ ...s, price: Number(e.target.value) }))}
+                required
+              />
+              {formErrors.price && <FieldError>{formErrors.price}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="service-days">Perkiraan durasi (hari)</FieldLabel>
+              <Input
+                id="service-days"
+                type="number"
+                min={1}
                 value={formState.estimatedDays}
                 onChange={(e) =>
-                  setFormState((prev) => ({ ...prev, estimatedDays: Number(e.target.value) }))
+                  setFormState((s) => ({
+                    ...s,
+                    estimatedDays: Math.max(1, Number(e.target.value)),
+                  }))
                 }
+                required
               />
-              <FieldDescription>
-                Isi 0 jika pengerjaan instan / selesai di hari yang sama.
-              </FieldDescription>
             </Field>
-
-            <div className="flex flex-col justify-center gap-2 pt-2 sm:pt-4">
-              <div className="flex items-center gap-2">
-                <Switch
-                  isSelected={formState.isStartingFrom}
-                  onChange={(isStarting) =>
-                    setFormState((prev) => ({ ...prev, isStartingFrom: isStarting }))
-                  }
-                  aria-label="Harga Mulai Dari"
-                />
-                <span className="text-sm font-medium text-foreground">
-                  Harga &quot;Mulai dari&quot;
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Staf dapat menaikkan harga saat pemeriksaan fisik barang jika tingkat noda berat.
-              </p>
-            </div>
           </div>
 
-          <Field className="gap-1.5">
-            <FieldLabel htmlFor="field-desc">Deskripsi Singkat</FieldLabel>
+          <div className="flex flex-col gap-1">
+            <Checkbox
+              isSelected={formState.isStartingFrom}
+              onChange={(next) => setFormState((s) => ({ ...s, isStartingFrom: next }))}
+            >
+              Harga mulai dari
+            </Checkbox>
+            <FieldDescription className="pl-7">
+              Petugas boleh menaikkan harga saat memeriksa barang.
+            </FieldDescription>
+          </div>
+
+          <Field>
+            <FieldLabel htmlFor="service-description">Deskripsi</FieldLabel>
             <Textarea
-              id="field-desc"
-              rows={2}
+              id="service-description"
               value={formState.description}
-              onChange={(e) => setFormState((prev) => ({ ...prev, description: e.target.value }))}
-              placeholder="Penjelasan ringkas mengenai pengerjaan layanan..."
+              onChange={(e) => setFormState((s) => ({ ...s, description: e.target.value }))}
+              placeholder="Penjelasan singkat layanan"
+              rows={3}
             />
           </Field>
 
-          <div className="flex items-center gap-2">
-            <Switch
-              isSelected={formState.isActive}
-              onChange={(active) => setFormState((prev) => ({ ...prev, isActive: active }))}
-              aria-label="Status aktif layanan"
-            />
-            <span className="text-sm font-medium text-foreground">
-              Aktif (tampil di pilihan staf dan katalog publik)
-            </span>
-          </div>
+          <Switch
+            isSelected={formState.isActive}
+            onChange={(next) => setFormState((s) => ({ ...s, isActive: next }))}
+          >
+            Layanan aktif
+          </Switch>
 
-          <DialogFooter className="mt-2">
-            <DialogClose variant="outline">Batal</DialogClose>
-            <Button type="submit" isDisabled={isSubmitting}>
-              {editingService ? 'Simpan Perubahan' : 'Tambah Layanan'}
-            </Button>
+          <DialogFooter className="flex-wrap justify-between gap-2 pt-2">
+            {editingService ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="gap-1.5 text-destructive hover:bg-destructive/10"
+                onPress={() => setDeletingService(editingService)}
+              >
+                <IconTrash aria-hidden="true" className="size-4" />
+                Hapus layanan
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex w-full gap-2 sm:w-auto">
+              <DialogClose slot="close" className={buttonVariants({ variant: 'outline' })}>
+                Batal
+              </DialogClose>
+              <Button type="submit" isDisabled={isSubmitting}>
+                {isSubmitting ? 'Menyimpan…' : 'Simpan'}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </Dialog>
 
-      {/* Delete Confirmation Dialog (Soft Delete) */}
       <Dialog
         isOpen={deletingService !== null}
-        onOpenChange={(open) => !open && setDeletingService(null)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingService(null)
+        }}
       >
         <DialogHeader>
-          <DialogTitle>Hapus Layanan &quot;{deletingService?.name}&quot;?</DialogTitle>
+          <DialogTitle>Hapus layanan {deletingService?.name}?</DialogTitle>
           <DialogDescription>
-            Layanan yang pernah digunakan di pesanan tetap tersimpan pada riwayat nota lama. Bila
-            hanya ingin menyembunyikannya dari pilihan staf dan katalog, Anda cukup
-            menonaktifkannya.
+            Layanan ini akan dihapus dari daftar harga dan tidak muncul di halaman pesan.
           </DialogDescription>
         </DialogHeader>
-
-        <DialogFooter className="mt-4 gap-2">
-          <DialogClose variant="outline">Batal</DialogClose>
-          <Button variant="outline" onPress={handleDeactivateInstead}>
-            Nonaktifkan saja
-          </Button>
-          <Button variant="destructive" onPress={handleDeleteConfirm}>
-            Hapus Layanan
+        <DialogFooter className="mt-4">
+          <DialogClose slot="close" className={buttonVariants({ variant: 'outline' })}>
+            Batal
+          </DialogClose>
+          <Button
+            type="button"
+            variant="destructive"
+            isDisabled={isSubmitting}
+            onPress={handleConfirmDelete}
+          >
+            {isSubmitting ? 'Menghapus…' : 'Hapus'}
           </Button>
         </DialogFooter>
       </Dialog>

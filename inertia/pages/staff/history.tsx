@@ -4,7 +4,13 @@ import { IconHistory } from '@tabler/icons-react'
 import type { OrderSource } from '#enums/order_source_enum'
 import type { OrderStatus } from '#enums/order_status_enum'
 import type { ReturnMethod } from '#enums/return_method_enum'
+import { urlFor } from '~/client'
 import OrderStatusBadge from '~/components/atoms/order_status_badge'
+import {
+  buildPageHref,
+  PaginationFooter,
+  type PaginationMeta,
+} from '~/components/organisms/data_table'
 import QueueRow, { QUEUE_LIST } from '~/components/organisms/queue_row'
 import StaffLayout from '~/components/templates/staff_layout'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty'
@@ -66,7 +72,14 @@ function entryTitle(entry: StaffHistoryEntry) {
 }
 
 // STAFF-16: the staff member's own work of the last 7 days, newest first.
-export default function StaffHistory({ entries }: { entries: StaffHistoryEntry[] }) {
+export default function StaffHistory({
+  entries,
+  meta,
+}: {
+  entries: StaffHistoryEntry[]
+  meta: PaginationMeta
+}) {
+  const baseUrl = urlFor('staff.history')
   return (
     <>
       <Head title="Riwayat Kerja" />
@@ -111,6 +124,11 @@ export default function StaffHistory({ entries }: { entries: StaffHistoryEntry[]
             ))}
           </ul>
         )}
+        <PaginationFooter
+          meta={meta}
+          only={['entries', 'meta']}
+          pageHref={(page) => buildPageHref(baseUrl, {}, page)}
+        />
       </div>
     </>
   )
