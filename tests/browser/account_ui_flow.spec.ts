@@ -28,13 +28,9 @@ async function axeViolations(page: Page) {
   )
 }
 
-function signOutButton(page: Page, role: Role) {
-  // Customers and staff have the account panel (D150, D153); the owner still has the "Akun" card.
-  const place =
-    role !== Role.ADMIN
-      ? page.getByRole('complementary', { name: 'Akun' })
-      : page.locator('[data-slot="card"]', { hasText: 'Keluar dari akun ini' })
-  return place.getByRole('button', { name: 'Keluar' })
+function signOutButton(page: Page) {
+  // Every role uses the account panel (D150, D153, D161).
+  return page.getByRole('complementary', { name: 'Akun' }).getByRole('button', { name: 'Keluar' })
 }
 
 async function scrollWidth(page: Page) {
@@ -47,7 +43,7 @@ test.group('Signing out and dashboard cards (D107)', (group) => {
     return testUtils.db().wrapInGlobalTransaction()
   })
 
-  test('every role signs out from its Profil page: customers and staff in the account panel, the owner in the "Akun" card', async ({
+  test('every role signs out from its Profil page in the account panel', async ({
     visit,
     browserContext,
     assert,
@@ -86,15 +82,13 @@ test.group('Signing out and dashboard cards (D107)', (group) => {
           const isBelow = nameBox!.y + nameBox!.height <= editBox!.y
           assert.isTrue(isBeside || isBelow, `name and Ubah overlap at ${viewport.name}px`)
         }
-        await signOutButton(page, profile.role).waitFor()
+        await signOutButton(page).waitFor()
         // On a phone /profil is only the menu, so no section is the current one (D151).
-        if (profile.role !== Role.ADMIN) {
-          const current = page.getByRole('navigation', { name: 'Pengaturan akun' })
-          assert.equal(
-            await current.locator('[aria-current="page"]').count(),
-            viewport.width >= 768 ? 1 : 0
-          )
-        }
+        const current = page.getByRole('navigation', { name: 'Pengaturan akun' })
+        assert.equal(
+          await current.locator('[aria-current="page"]').count(),
+          viewport.width >= 768 ? 1 : 0
+        )
         // Staff and owner also find it at the bottom of the desktop side nav.
         if (profile.role !== Role.CUSTOMER && viewport.width >= 1024) {
           assert.equal(
@@ -118,7 +112,7 @@ test.group('Signing out and dashboard cards (D107)', (group) => {
       }
 
       const page = await visit(profile.path)
-      await signOutButton(page, profile.role).click()
+      await signOutButton(page).click()
       await page.waitForURL(/\/(staf\/)?masuk$/)
     }
     await saveScreenshotLog('profil-screenshots.log', logLines)

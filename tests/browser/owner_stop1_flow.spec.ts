@@ -33,8 +33,8 @@ test.group('Owner Stop 1 Browser Flow (OWN-1, OWN-2)', (group) => {
     await page.waitForLoadState('networkidle')
 
     await page.assertExists('text=Omzet hari ini')
-    await page.assertExists('text=Laporan Layanan (30 Hari Terakhir)')
-    await page.assertExists('text=Aktivitas Staf Terbaru')
+    await page.assertExists('text=Layanan terlaris bulan ini')
+    await page.assertExists('text=Aktivitas terbaru')
 
     const adminAxe = await new AxeBuilder({ page }).analyze()
     assert.deepEqual(adminAxe.violations, [])
@@ -49,7 +49,7 @@ test.group('Owner Stop 1 Browser Flow (OWN-1, OWN-2)', (group) => {
     await page.waitForURL('**/admin/aktivitas')
     await page.waitForLoadState('networkidle')
 
-    await page.assertExists('h1:has-text("Aktivitas Staf & Pemilik")')
+    await page.assertExists('h1:has-text("Aktivitas Staf")')
     await page.getByRole('button', { name: 'Autentikasi' }).click()
     await page.waitForURL('**/admin/aktivitas?category=auth')
     await page.waitForLoadState('networkidle')
