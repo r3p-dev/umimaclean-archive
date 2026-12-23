@@ -95,27 +95,20 @@ test.group('Services & Pricing Browser Flow (M3a-fix)', (group) => {
     await page.waitForLoadState('networkidle')
     await page.assertPath('/admin/layanan')
 
-    // Table or list should display seeded services
+    // Table or list should display seeded shoe services by default; addons under "Tambahan".
     assert.isTrue(await page.getByText('Mild').first().isVisible())
+    await page.getByRole('button', { name: 'Tambahan' }).click()
+    await page.getByText('Unyellowing').first().waitFor({ state: 'visible' })
     assert.isTrue(await page.getByText('Unyellowing').first().isVisible())
 
-    // Test search filter
-    const searchInput = page.getByPlaceholder(/Cari layanan/i)
-    await searchInput.fill('Unyellowing')
-    assert.isTrue(await page.getByText('Unyellowing').first().isVisible())
-    assert.isFalse(await page.getByText('Mild').isVisible())
-
-    // Clear search
-    await searchInput.fill('')
-
-    // Open "Tambah Layanan" dialog
-    const addButton = page.getByRole('button', { name: /Tambah Layanan/i })
+    // Open "Tambah" dialog
+    const addButton = page.getByRole('button', { name: /^Tambah$/i })
     await addButton.click()
 
     // Dialog should be open
     const dialog = page.getByRole('dialog')
     assert.isTrue(await dialog.isVisible())
-    assert.isTrue(await dialog.getByText('Tambah Layanan Baru').isVisible())
+    assert.isTrue(await dialog.getByText('Tambah layanan').isVisible())
 
     // Close dialog with cancel button
     const cancelButton = dialog.getByRole('button', { name: /Batal/i })
@@ -229,34 +222,7 @@ test.group('Services & Pricing Browser Flow (M3a-fix)', (group) => {
         }
       }
 
-      // 3. Empty search result (admin-layanan-empty-*)
-      {
-        const searchInput = page.getByPlaceholder(/Cari layanan/i)
-        await searchInput.fill('layanan-tidak-ada-xyz')
-        await page.getByText('Tidak ada layanan yang cocok').waitFor({ state: 'visible' })
-
-        const scrollWidth = Number(await page.evaluate('document.documentElement.scrollWidth'))
-        assert.isAtMost(scrollWidth, vp.width)
-
-        const axe = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .exclude('iframe[src*="cloudflare"]')
-          .analyze()
-        const violations = axe.violations.map(
-          (v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`
-        )
-        assert.deepEqual(violations, [], `Empty search axe violations at ${vp.name}px`)
-
-        await saveScreenshot(page, `admin-layanan-empty-${vp.name}.png`)
-        axeLogs.push(
-          `admin-layanan-empty-${vp.name}: path=/admin/layanan (empty search) scrollWidth=${scrollWidth} axe=none`
-        )
-
-        await searchInput.fill('')
-        await page.getByText('Tidak ada layanan yang cocok').waitFor({ state: 'hidden' })
-      }
-
-      // 4. Inactive service visible in table (admin-layanan-inactive-*)
+      // 3. Inactive service visible in table (admin-layanan-inactive-*)
       {
         const scrollWidth = Number(await page.evaluate('document.documentElement.scrollWidth'))
         assert.isAtMost(scrollWidth, vp.width)
@@ -278,12 +244,11 @@ test.group('Services & Pricing Browser Flow (M3a-fix)', (group) => {
 
       // 5. Bulk selection bar (admin-layanan-bulk-*)
       {
-        // One compact list on every width (D107).
-        const rows = page.locator('section ul > li')
+        const rows = page.locator(vp.width < 768 ? 'section ul > li' : 'section table tbody tr')
         await rows.nth(0).getByRole('checkbox').click({ force: true })
         await rows.nth(1).getByRole('checkbox').click({ force: true })
 
-        await page.getByText(/layanan dipilih/i).waitFor({ state: 'visible' })
+        await page.getByRole('region', { name: 'Aksi massal' }).waitFor({ state: 'visible' })
 
         const scrollWidth = Number(await page.evaluate('document.documentElement.scrollWidth'))
         assert.isAtMost(scrollWidth, vp.width)
@@ -310,11 +275,11 @@ test.group('Services & Pricing Browser Flow (M3a-fix)', (group) => {
 
       // 6. Delete confirmation dialog (admin-layanan-delete-*)
       {
-        // Edit and delete sit in the row's ⋯ menu (D107).
-        await page.getByRole('button', { name: 'Menu Medium' }).click()
-        await page.getByRole('menuitem', { name: 'Hapus' }).click()
-        // By name: the closing menu popover is briefly a dialog too.
-        const deleteDialog = page.getByRole('dialog', { name: /Hapus Layanan/ })
+        // Clicking the service name opens the edit dialog, which contains "Hapus layanan".
+        await page.getByRole('button', { name: 'Medium' }).first().click()
+        await page.getByRole('button', { name: 'Hapus layanan' }).click()
+        // By name: the edit dialog is open behind the delete confirmation dialog.
+        const deleteDialog = page.getByRole('dialog', { name: /Hapus layanan Medium/i })
         await deleteDialog.waitFor({ state: 'visible' })
         await deleteDialog
           .getByText(/Hapus Layanan/i)
@@ -341,19 +306,26 @@ test.group('Services & Pricing Browser Flow (M3a-fix)', (group) => {
         const cancelDelete = deleteDialog.getByRole('button', { name: 'Batal' })
         await cancelDelete.click()
         await deleteDialog.waitFor({ state: 'hidden' })
+        // Close the edit dialog that opened the delete confirmation.
+        const editDialog = page.getByRole('dialog', { name: 'Ubah layanan' })
+        await editDialog.getByRole('button', { name: 'Batal' }).click()
+        await editDialog.waitFor({ state: 'hidden' })
       }
 
       // 7. Validation errors in add dialog (admin-layanan-error-*)
       {
-        const addButton = page.getByRole('button', { name: /Tambah Layanan/i })
+        const addButton = page.getByRole('button', { name: /^Tambah$/i })
         await addButton.click()
-        const formDialog = page.getByRole('dialog')
+        const formDialog = page.getByRole('dialog', { name: 'Tambah layanan' })
         await formDialog.waitFor({ state: 'visible' })
 
-        // Clear name input if any and submit
-        const nameInput = formDialog.locator('#field-name')
+        // Submit empty form to trigger validation error (disable native required check to test custom error).
+        await formDialog
+          .locator('form')
+          .evaluate((form) => (form as unknown as { setAttribute(k: string, v: string): void }).setAttribute('novalidate', ''))
+        const nameInput = formDialog.locator('#service-name')
         await nameInput.fill('')
-        const submitBtn = formDialog.getByRole('button', { name: 'Tambah Layanan' })
+        const submitBtn = formDialog.getByRole('button', { name: 'Simpan' })
         await submitBtn.click()
 
         await formDialog.getByText('Nama layanan wajib diisi.').waitFor({ state: 'visible' })

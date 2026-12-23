@@ -166,4 +166,53 @@ test.group('Staff Accounts & Staff History Functional (OWN-10, STAFF-16)', (grou
     assert.isFalse(entries.some((e) => e.id === oldEvent.id))
     assert.isFalse(entries.some((e) => e.note === 'Milik staf lain'))
   })
+
+  test('staff history paginates 25 per page inside the 7-day window (STAFF-16, D164)', async ({
+    client,
+    assert,
+  }) => {
+    const staff = await User.create({
+      fullName: 'Staf Paging',
+      phone: '6281350009001',
+      password: 'password123',
+      role: Role.STAFF,
+      isActive: true,
+    })
+    const customer = await User.create({
+      fullName: 'Pelanggan Paging',
+      phone: '6281250009002',
+      password: 'password123',
+      role: Role.CUSTOMER,
+      isActive: true,
+    })
+    const order = await Order.create({
+      userId: customer.id,
+      source: OrderSource.ONLINE,
+      status: OrderStatus.PICKED_UP,
+      returnMethod: ReturnMethod.DELIVERY,
+      requestKey: 'staff-history-paging',
+    })
+
+    for (let i = 1; i <= 27; i++) {
+      await OrderEvent.create({
+        orderId: order.id,
+        actorId: staff.id,
+        status: OrderStatus.PICKED_UP,
+        note: `Kerja ${i}`,
+      })
+    }
+
+    const p1 = await client.get('/staf/riwayat?page=1').loginAs(staff).withInertia()
+    p1.assertStatus(200)
+    const p1Props = p1.inertiaProps as any
+    assert.lengthOf(p1Props.entries, 25)
+    assert.equal(p1Props.meta.total, 27)
+    assert.equal(p1Props.meta.lastPage, 2)
+
+    const p2 = await client.get('/staf/riwayat?page=2').loginAs(staff).withInertia()
+    p2.assertStatus(200)
+    const p2Props = p2.inertiaProps as any
+    assert.lengthOf(p2Props.entries, 2)
+    assert.equal(p2Props.meta.currentPage, 2)
+  })
 })

@@ -64,6 +64,27 @@ test.group('Owner Stop 2 Browser Flow (OWN-3, MSG-1.5)', (group) => {
       await saveScreenshot(page, `owner_orders_${viewport.name}.png`)
     }
 
+    // Floating bulk bar check (D164): appears on check, clears on Escape, does not cover last row at 360 px.
+    await page.setViewportSize({ width: 360, height: 780 })
+    const rowCheckbox = page
+      .getByRole('checkbox', { name: `Pilih pesanan ${order.number()}` })
+      .last()
+    await rowCheckbox.click({ force: true })
+    const bulkBar = page.getByRole('region', { name: 'Aksi massal' })
+    await bulkBar.waitFor({ state: 'visible' })
+    await page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+    await page.waitForTimeout(150)
+    const lastRowBox = await page.locator('ul.md\\:hidden > li').last().boundingBox()
+    const bulkBarBox = await bulkBar.boundingBox()
+    assert.isNotNull(lastRowBox)
+    assert.isNotNull(bulkBarBox)
+    assert.isAtMost(lastRowBox!.y + lastRowBox!.height, bulkBarBox!.y + 2)
+    await saveScreenshot(page, 'owner_orders_bulk_360.png')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await saveScreenshot(page, 'owner_orders_bulk_1440.png')
+    await page.keyboard.press('Escape')
+    await bulkBar.waitFor({ state: 'hidden' })
+
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('link', { name: order.number() }).click()
     await page.waitForURL(`**/admin/pesanan/${order.id}`)

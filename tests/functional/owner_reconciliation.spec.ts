@@ -9,7 +9,10 @@ import { Role } from '#enums/role_enum'
 import Bill from '#models/bill'
 import Order from '#models/order'
 import Payment from '#models/payment'
+import app from '@adonisjs/core/services/app'
+import { DateTime } from 'luxon'
 import User from '#models/user'
+import OwnerReportService from '#services/owner_report_service'
 
 let seq = 0
 
@@ -151,5 +154,87 @@ test.group('Owner payment correction & reconciliation routes (OWN-4, OWN-5)', (g
     assert.equal(paid.status, PaymentStatus.PAID)
     const updatedOrder = await Order.findOrFail(order.id)
     assert.equal(updatedOrder.status, OrderStatus.IN_CLEANING)
+  })
+
+  test('filter=cek shows flagged payment from page 2 of semua and matches dashboard summary (OWN-2, OWN-5)', async ({
+    client,
+    assert,
+  }) => {
+    const owner = await User.create({
+      fullName: 'Pemilik Filter',
+      phone: nextPhone('628114000'),
+      password: 'password123',
+      role: Role.ADMIN,
+      isActive: true,
+    })
+    const customer = await User.create({
+      fullName: 'Pelanggan Filter',
+      phone: nextPhone('628124000'),
+      password: 'password123',
+      role: Role.CUSTOMER,
+      isActive: true,
+    })
+    const order = await Order.create({
+      userId: customer.id,
+      source: OrderSource.ONLINE,
+      status: OrderStatus.CANCELLED,
+      returnMethod: ReturnMethod.DELIVERY,
+      requestKey: `req-${nextPhone('kf')}`,
+    })
+    const bill = await Bill.create({ orderId: order.id, createdById: owner.id, total: 60_000 })
+
+    // Create 1 older flagged payment (lands on page 2 of `semua`) plus 26 newer clean PAID payments.
+    const flagged = await Payment.create({
+      orderId: order.id,
+      billId: bill.id,
+      method: PaymentMethod.QRIS,
+      status: PaymentStatus.REFUND_DUE,
+      amount: 60_000,
+    })
+    flagged.createdAt = DateTime.now().minus({ days: 5 })
+    await flagged.save()
+
+    for (let i = 0; i < 26; i++) {
+      const cleanOrder = await Order.create({
+        userId: customer.id,
+        source: OrderSource.ONLINE,
+        status: OrderStatus.IN_CLEANING,
+        returnMethod: ReturnMethod.DELIVERY,
+        requestKey: `req-clean-${i}-${nextPhone('kc')}`,
+      })
+      const cleanBill = await Bill.create({
+        orderId: cleanOrder.id,
+        createdById: owner.id,
+        total: 60_000,
+      })
+      await Payment.create({
+        orderId: cleanOrder.id,
+        billId: cleanBill.id,
+        method: PaymentMethod.QRIS,
+        status: PaymentStatus.PAID,
+        amount: 60_000,
+      })
+    }
+
+    const reportService = await app.container.make(OwnerReportService)
+    const summary = await reportService.getSummary()
+
+    const semuaP1 = await client
+      .get('/admin/rekonsiliasi?filter=semua&page=1')
+      .loginAs(owner)
+      .withInertia()
+    semuaP1.assertStatus(200)
+    const semuaProps = (semuaP1.inertiaProps as any).reconciliation
+    assert.equal(semuaProps.filter, 'semua')
+    assert.equal(semuaProps.flaggedCount, summary.reconciliation.total)
+    assert.lengthOf(semuaProps.items, 25)
+    assert.isFalse(semuaProps.items.some((item: any) => item.id === flagged.id))
+
+    const cekRes = await client.get('/admin/rekonsiliasi').loginAs(owner).withInertia()
+    cekRes.assertStatus(200)
+    const cekProps = (cekRes.inertiaProps as any).reconciliation
+    assert.equal(cekProps.filter, 'cek')
+    assert.equal(cekProps.flaggedCount, summary.reconciliation.total)
+    assert.isTrue(cekProps.items.some((item: any) => item.id === flagged.id))
   })
 })

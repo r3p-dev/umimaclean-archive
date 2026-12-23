@@ -69,10 +69,10 @@ test.group(
 
       // 2. Reconciliation: the refund is marked done (OWN-5).
       await page.goto('/admin/rekonsiliasi')
-      await page.getByText('Perlu refund').first().waitFor()
+      await page.getByText('Refund perlu').first().waitFor()
       assert.deepEqual(await axeViolations(page), [], 'reconciliation')
-      await page.getByRole('button', { name: 'Tandai sudah refund' }).first().click()
-      await page.locator('#reconcile-note').fill('Sudah ditransfer kembali ke pelanggan')
+      await page.getByRole('button', { name: 'Catat refund' }).first().click()
+      await page.locator('#reconciliation-note').fill('Sudah ditransfer kembali ke pelanggan')
       await page.getByRole('button', { name: 'Simpan' }).click()
       await page.locator('[data-slot="dialog-content"]').waitFor({ state: 'detached' })
       await page.getByText('Sudah dikembalikan').first().waitFor()

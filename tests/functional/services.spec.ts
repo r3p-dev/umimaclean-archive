@@ -50,7 +50,8 @@ test.group('Services & Prices (SVC-1..5, OWN-7, GUEST-1)', (group) => {
     response.assertInertiaComponent('admin/services')
     const services = response.inertiaProps.services as Array<{ id: string; name: string }>
     assert.isArray(services)
-    assert.isAtLeast(services.length, 22)
+    assert.isAtLeast(services.length, 6)
+    assert.equal((response.inertiaProps as any).filters.kind, 'shoe')
   })
 
   test('owner creates a new service (SVC-1, OWN-7)', async ({ client, assert }) => {
@@ -297,5 +298,39 @@ test.group('Services & Prices (SVC-1..5, OWN-7, GUEST-1)', (group) => {
     assert.isUndefined(medium, 'Inactive service must not appear in public landing list')
     const mild = services.find((s: { name: string }) => s.name === 'Mild')
     assert.isDefined(mild, 'Active service must appear in public landing list')
+  })
+
+  test('GET /admin/layanan paginates 25 per page and keeps jenis filter on page 2 (D164)', async ({
+    client,
+    assert,
+  }) => {
+    const owner = await createUser('6281299990099', Role.ADMIN)
+    for (let i = 1; i <= 28; i++) {
+      await Service.create({
+        name: `Layanan Sepatu Uji ${String(i).padStart(2, '0')}`,
+        type: ServiceType.MAIN,
+        itemKinds: [ItemKind.SHOE],
+        price: 50_000,
+        estimatedDays: 2,
+        isStartingFrom: false,
+        description: 'Uji paginasi',
+        isActive: true,
+        displayOrder: 100 + i,
+      })
+    }
+
+    const page1 = await client.get('/admin/layanan?jenis=shoe&page=1').loginAs(owner).withInertia()
+    page1.assertStatus(200)
+    const p1 = page1.inertiaProps as any
+    assert.lengthOf(p1.services, 25)
+    assert.equal(p1.filters.kind, 'shoe')
+    assert.isAtLeast(p1.meta.lastPage, 2)
+
+    const page2 = await client.get('/admin/layanan?jenis=shoe&page=2').loginAs(owner).withInertia()
+    page2.assertStatus(200)
+    const p2 = page2.inertiaProps as any
+    assert.equal(p2.meta.currentPage, 2)
+    assert.equal(p2.filters.kind, 'shoe')
+    assert.isAbove(p2.services.length, 0)
   })
 })

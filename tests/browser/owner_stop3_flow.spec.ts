@@ -118,12 +118,12 @@ test.group('Owner Stop 3 Browser Flow (OWN-4, OWN-5)', (group) => {
     await page.goto('/admin/rekonsiliasi')
     await page.waitForLoadState('networkidle')
 
-    await page.assertExists('h1:has-text("Rekonsiliasi Pembayaran QRIS")')
-    await page.assertExists('text=Perlu refund')
-    await page.assertExists('text=Nominal tidak cocok')
-    await page.assertExists('text=Gagal dibatalkan')
-    await page.assertExists('text=Lunas tapi pesanan menunggu')
-    await page.assertExists('text=Kedaluwarsa belum ditutup')
+    await page.assertExists('h1:has-text("Rekonsiliasi")')
+    await page.assertExists('text=Refund perlu')
+    await page.assertExists('text=Nominal beda')
+    await page.assertExists('text=Gagal batal')
+    await page.assertExists('text=Lunas menunggu')
+    await page.assertExists('text=Kedaluwarsa')
 
     const reconAxe = await new AxeBuilder({ page }).analyze()
     assert.deepEqual(reconAxe.violations, [])
@@ -134,12 +134,12 @@ test.group('Owner Stop 3 Browser Flow (OWN-4, OWN-5)', (group) => {
     }
 
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.getByRole('button', { name: 'Tandai sudah refund' }).first().click()
-    await page.locator('#reconcile-note').fill('Sudah ditransfer kembali ke pelanggan')
+    await page.getByRole('button', { name: 'Catat refund' }).first().click()
+    await page.locator('#reconciliation-note').fill('Sudah ditransfer kembali ke pelanggan')
     await page.getByRole('button', { name: 'Simpan' }).click()
     await page.locator('[data-slot="dialog-content"]').waitFor({ state: 'detached' })
     await page.waitForLoadState('networkidle')
-    await page.assertExists('text=Sudah dikembalikan')
+    await page.assertExists('text=Perlu dicek (4)')
 
     // Also test OWN-4 payment correction UI on /admin/pesanan/:id
     await page.goto(`/admin/pesanan/${mismatchOrderId}`)
