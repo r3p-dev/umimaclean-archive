@@ -105,8 +105,12 @@ export type ReconciliationSummary = {
   pendingExpired: number
 }
 
+export type ReconciliationFilter = 'cek' | 'semua'
+
 export type ReconciliationPage = {
   items: ReconciliationPaymentItem[]
+  filter: ReconciliationFilter
+  flaggedCount: number
   meta: {
     total: number
     perPage: number
@@ -1289,11 +1293,14 @@ export default class PaymentService {
     return updatedPayment
   }
 
-  private reconciliationQuery(windowStart: DateTime) {
-    return Payment.query()
+  private reconciliationQuery(
+    windowStart: DateTime,
+    options: { flaggedOnly?: boolean; now?: DateTime } = {}
+  ) {
+    const query = Payment.query()
       .where('method', PaymentMethod.QRIS)
-      .where((query) => {
-        query
+      .where((scope) => {
+        scope
           .where('created_at', '>=', windowStart.toJSDate())
           .orWhereIn('status', [
             PaymentStatus.REFUND_DUE,
@@ -1306,6 +1313,31 @@ export default class PaymentService {
               .whereHas('order', (oq) => oq.where('status', OrderStatus.AWAITING_PAYMENT))
           })
       })
+
+    if (options.flaggedOnly) {
+      const now = options.now ?? DateTime.now()
+      query.where((flagScope) => {
+        flagScope
+          .whereIn('status', [
+            PaymentStatus.REFUND_DUE,
+            PaymentStatus.CANCEL_FAILED,
+            PaymentStatus.AMOUNT_MISMATCH,
+          ])
+          .orWhere((subQuery) => {
+            subQuery
+              .where('status', PaymentStatus.PAID)
+              .whereHas('order', (oq) => oq.where('status', OrderStatus.AWAITING_PAYMENT))
+          })
+          .orWhere((subQuery) => {
+            subQuery
+              .where('status', PaymentStatus.PENDING)
+              .whereNotNull('expires_at')
+              .where('expires_at', '<', now.toJSDate())
+          })
+      })
+    }
+
+    return query
   }
 
   /**
@@ -1353,14 +1385,20 @@ export default class PaymentService {
    * `/admin/rekonsiliasi` with server-side pagination (OWN-5).
    */
   async listReconciliationPayments(
-    options: { page?: number; perPage?: number; now?: DateTime } = {}
+    options: { page?: number; perPage?: number; filter?: ReconciliationFilter; now?: DateTime } = {}
   ): Promise<ReconciliationPage> {
     const page = Math.max(1, options.page ?? 1)
     const perPage = Math.min(100, Math.max(1, options.perPage ?? 25))
     const now = options.now ?? DateTime.now()
     const windowStart = now.setZone(ZONE).startOf('day').minus({ days: RECONCILIATION_WINDOW_DAYS })
+    const summary = await this.getReconciliationSummary(now)
+    const activeFilter: ReconciliationFilter =
+      options.filter ?? (summary.total > 0 ? 'cek' : 'semua')
 
-    const paginated = await this.reconciliationQuery(windowStart)
+    const paginated = await this.reconciliationQuery(windowStart, {
+      flaggedOnly: activeFilter === 'cek',
+      now,
+    })
       .preload('order', (oq) => oq.preload('user'))
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
@@ -1398,6 +1436,8 @@ export default class PaymentService {
 
     return {
       items,
+      filter: activeFilter,
+      flaggedCount: summary.total,
       meta: {
         total: paginated.total,
         perPage: paginated.perPage,

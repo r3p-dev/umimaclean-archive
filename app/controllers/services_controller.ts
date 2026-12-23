@@ -13,9 +13,26 @@ import {
 export default class ServicesController {
   constructor(protected priceListService: PriceListService) {}
 
-  async index({ inertia }: HttpContext) {
-    const services = await this.priceListService.getOwnerServices()
-    return inertia.render('admin/services', { services: ServiceTransformer.transform(services) })
+  async index({ request, inertia }: HttpContext) {
+    const rawKind = request.input('jenis')
+    const kind =
+      typeof rawKind === 'string' && ['shoe', 'bag', 'helmet', 'addon'].includes(rawKind)
+        ? rawKind
+        : 'shoe'
+    const rawPage = Number(request.input('page', 1))
+    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1
+
+    const result = await this.priceListService.listOwnerServices({
+      kind,
+      page,
+      perPage: 25,
+    })
+
+    return inertia.render('admin/services', {
+      services: ServiceTransformer.transform(result.items),
+      meta: result.meta,
+      filters: { kind },
+    })
   }
 
   async store({ auth, request, response, session }: HttpContext) {

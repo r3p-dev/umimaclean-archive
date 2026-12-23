@@ -1314,10 +1314,14 @@ export default class OrderService {
   }
 
   /**
-   * Lists the signed-in staff member's own order work from the last 7 Asia/Jakarta days (STAFF-16).
+   * Lists the signed-in staff member's own order work from the last 7 Asia/Jakarta days,
+   * paginated server-side (STAFF-16, D164).
    */
-  async listStaffHistory(actorId: number): Promise<
-    {
+  async listStaffHistory(
+    actorId: number,
+    options: { page?: number; perPage?: number } = {}
+  ): Promise<{
+    items: {
       id: number
       orderId: number
       orderNumber: string
@@ -1333,22 +1337,26 @@ export default class OrderService {
       dayLabel: string
       timeLabel: string
     }[]
-  > {
+    meta: { total: number; perPage: number; currentPage: number; lastPage: number }
+  }> {
+    const page = Math.max(1, options.page ?? 1)
+    const perPage = Math.min(100, Math.max(1, options.perPage ?? 25))
     const since = DateTime.now()
       .setZone('Asia/Jakarta')
       .minus({ days: 6 })
       .startOf('day')
       .toJSDate()
 
-    const events = await OrderEvent.query()
+    const paginated = await OrderEvent.query()
       .where('actor_id', actorId)
       .where('created_at', '>=', since)
       .preload('order', (order) => order.preload('user').preload('items'))
       .orderBy('created_at', 'desc')
       .orderBy('id', 'desc')
+      .paginate(page, perPage)
 
     const today = DateTime.now().setZone('Asia/Jakarta').startOf('day')
-    return events.map((event) => {
+    const items = paginated.all().map((event) => {
       const jakarta = event.createdAt.setZone('Asia/Jakarta')
       const source = event.order.source as OrderSource
       const daysAgo = today.diff(jakarta.startOf('day'), 'days').days
@@ -1376,5 +1384,15 @@ export default class OrderService {
         timeLabel: jakarta.toFormat('HH.mm'),
       }
     })
+
+    return {
+      items,
+      meta: {
+        total: paginated.total,
+        perPage: paginated.perPage,
+        currentPage: paginated.currentPage,
+        lastPage: paginated.lastPage,
+      },
+    }
   }
 }

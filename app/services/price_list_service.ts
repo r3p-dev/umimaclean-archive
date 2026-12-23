@@ -43,6 +43,42 @@ export default class PriceListService {
     })
   }
 
+  /**
+   * Lists available services for `/admin/layanan` with optional kind filter and pagination (D164).
+   */
+  async listOwnerServices(
+    options: { kind?: string | null; page?: number; perPage?: number } = {}
+  ): Promise<{
+    items: Service[]
+    meta: { total: number; perPage: number; currentPage: number; lastPage: number }
+  }> {
+    const page = Math.max(1, options.page ?? 1)
+    const perPage = Math.min(100, Math.max(1, options.perPage ?? 25))
+    const query = Service.query().withScopes((scopes) => {
+      scopes.available()
+      scopes.ordered()
+    })
+
+    if (options.kind === 'addon') {
+      query.where('type', 'addon')
+    } else if (options.kind === 'shoe' || options.kind === 'bag' || options.kind === 'helmet') {
+      query
+        .where('type', 'main')
+        .whereRaw('item_kinds::jsonb @> ?::jsonb', [JSON.stringify([options.kind])])
+    }
+
+    const paginated = await query.paginate(page, perPage)
+    return {
+      items: paginated.all(),
+      meta: {
+        total: paginated.total,
+        perPage: paginated.perPage,
+        currentPage: paginated.currentPage,
+        lastPage: paginated.lastPage,
+      },
+    }
+  }
+
   async findAvailableService(id: number): Promise<Service> {
     const service = await Service.query()
       .where('id', id)

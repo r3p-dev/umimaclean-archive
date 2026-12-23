@@ -25,3 +25,20 @@ export const reconciliationResolveMismatchValidator = vine.create({
   resolution: vine.enum(['accept', 'refund'] as const),
   note: vine.string().trim().minLength(3).maxLength(200),
 })
+
+// OWN-5: optional `filter` query param on /admin/rekonsiliasi (`cek` | `semua`).
+// Invalid values become undefined so the controller falls back to the default.
+function toReconciliationFilter(value: unknown): 'cek' | 'semua' | undefined {
+  if (typeof value !== 'string') {
+    return undefined
+  }
+  const normalized = value.trim().toLowerCase()
+  return normalized === 'cek' || normalized === 'semua' ? normalized : undefined
+}
+
+export const reconciliationFilterValidator = vine.create({
+  filter: vine
+    .enum(['cek', 'semua'] as const)
+    .parse(toReconciliationFilter)
+    .optional(),
+})
