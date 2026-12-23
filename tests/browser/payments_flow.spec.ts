@@ -250,8 +250,8 @@ test.group('Payments browser flows (CUST-10, CUST-11, STAFF-14)', (group) => {
     await browserContext.loginAs(staff)
 
     const page = await visit('/staf/proses')
-    await page.getByRole('tab', { name: /Bayar/ }).click()
-    await page.getByRole('button', { name: 'Terima Tunai' }).first().click()
+    await page.getByRole('button', { name: /^Bayar \(/ }).click()
+    await page.getByRole('button', { name: 'Terima tunai' }).first().click()
     await page
       .getByRole('heading', { name: new RegExp(`Terima Tunai ${order.number()}`) })
       .waitFor()

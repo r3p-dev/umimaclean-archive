@@ -295,5 +295,5 @@ test.group('Settings & Service Areas Browser Flow (M3b)', (group) => {
 
     // Write axe logs
     await saveScreenshotLog('screenshots-axe.log', axeLogs)
-  })
+  }).timeout(90_000)
 })

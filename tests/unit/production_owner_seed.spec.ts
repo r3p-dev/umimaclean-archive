@@ -70,7 +70,13 @@ test.group('Production owner seed (D160, updates D145)', (group) => {
   const adminPhoneBefore = env.get('ADMIN_PHONE')
   const initialPasswordBefore = env.get('ADMIN_INITIAL_PASSWORD')
 
-  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+  group.each.setup(async () => {
+    const rollback = await testUtils.db().wrapInGlobalTransaction()
+    // Earlier tests can leave a seeded owner committed; clear inside the transaction so every
+    // scenario starts from a known empty users table without leaking outside this test.
+    await db.from('users').delete()
+    return rollback
+  })
   group.each.teardown(() => {
     env.set('NODE_ENV', nodeEnvBefore)
     const mutableEnv = env as { set(key: string, value: unknown): void }
