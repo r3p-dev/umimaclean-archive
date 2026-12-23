@@ -159,3 +159,29 @@ export function weeklyHours(hours: OpeningHoursSetting): WeeklyHoursRow[] {
   }
   return rows
 }
+
+/**
+ * Formats a Jakarta-zone DateTime relative to `nowJakarta`: today, yesterday, or short date.
+ */
+export function shortJakartaTime(
+  targetJakarta: DateTime,
+  nowJakarta: DateTime,
+  options: {
+    includeDayForToday?: boolean
+    includeTimeForYesterday?: boolean
+    includeTimeForOlder?: boolean
+  } = {}
+): string {
+  const todayStart = nowJakarta.startOf('day')
+  const yesterdayStart = todayStart.minus({ days: 1 })
+  const time = targetJakarta.toFormat('HH.mm')
+  if (targetJakarta >= todayStart) {
+    return options.includeDayForToday ? `Hari ini ${time}` : time
+  }
+  if (targetJakarta >= yesterdayStart) {
+    return options.includeTimeForYesterday ? `Kemarin ${time}` : 'Kemarin'
+  }
+  return options.includeTimeForOlder
+    ? targetJakarta.toFormat('d LLL HH.mm')
+    : targetJakarta.toFormat('d LLL')
+}

@@ -9,7 +9,7 @@ import { PaymentMethod, PaymentMethodLabel } from '#enums/payment_method_enum'
 import { PaymentStatus } from '#enums/payment_status_enum'
 import { Role, STAFF_ROLES } from '#enums/role_enum'
 import { formatRupiah } from '#helpers/money'
-import { ZONE } from '#helpers/opening_hours'
+import { shortJakartaTime, ZONE } from '#helpers/opening_hours'
 import { maskPhone } from '#helpers/phone'
 import ActivityLog from '#models/activity_log'
 import OperatingCost from '#models/operating_cost'
@@ -160,18 +160,6 @@ function formatOrderNumber(orderId: number | null): string | null {
   return `UMC-${String(orderId).padStart(5, '0')}`
 }
 
-function shortActivityTime(createdJakarta: DateTime, nowJakarta: DateTime): string {
-  const todayStart = nowJakarta.startOf('day')
-  const yesterdayStart = todayStart.minus({ days: 1 })
-  if (createdJakarta >= todayStart) {
-    return createdJakarta.toFormat('HH.mm')
-  }
-  if (createdJakarta >= yesterdayStart) {
-    return 'Kemarin'
-  }
-  return createdJakarta.toFormat('d LLL')
-}
-
 @inject()
 export default class OwnerReportService {
   constructor(
@@ -231,7 +219,7 @@ export default class OwnerReportService {
         orderNumber: formatOrderNumber(log.orderId),
         createdAtIso: log.createdAt.toISO() ?? '',
         createdAtLabel: createdJakarta.toFormat('d LLL yyyy, HH.mm'),
-        shortTimeLabel: shortActivityTime(createdJakarta, nowJakarta),
+        shortTimeLabel: shortJakartaTime(createdJakarta, nowJakarta),
       }
     })
 

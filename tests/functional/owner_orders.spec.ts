@@ -146,4 +146,86 @@ test.group('Owner orders routes (OWN-3)', (group) => {
     const cancelledOrder = await Order.findOrFail(order2.id)
     assert.equal(cancelledOrder.status, OrderStatus.CANCELLED)
   })
+
+  test('stageCounts reflects source and search filters while ignoring the stage filter (OWN-3)', async ({
+    client,
+    assert,
+  }) => {
+    const owner = await User.create({
+      fullName: 'Owner Counts',
+      phone: '6281200008001',
+      password: 'password123',
+      role: Role.ADMIN,
+      isActive: true,
+    })
+    const onlineCustomer = await User.create({
+      fullName: 'Online Counts Customer',
+      phone: '6281200008002',
+      password: 'password123',
+      role: Role.CUSTOMER,
+      isActive: true,
+    })
+    const walkInCustomer = await User.create({
+      fullName: 'Walkin Unique Name',
+      phone: '6281200008003',
+      password: 'walkin-unshared-password',
+      role: Role.CUSTOMER,
+      isActive: false,
+    })
+
+    await Order.createMany([
+      {
+        userId: onlineCustomer.id,
+        source: OrderSource.ONLINE,
+        status: OrderStatus.AWAITING_PICKUP,
+        returnMethod: ReturnMethod.DELIVERY,
+        requestKey: 'counts-online-jemput',
+      },
+      {
+        userId: onlineCustomer.id,
+        source: OrderSource.ONLINE,
+        status: OrderStatus.IN_CLEANING,
+        returnMethod: ReturnMethod.DELIVERY,
+        requestKey: 'counts-online-cuci',
+      },
+      {
+        userId: walkInCustomer.id,
+        source: OrderSource.WALK_IN,
+        status: OrderStatus.IN_INSPECTION,
+        returnMethod: ReturnMethod.STORE,
+        requestKey: 'counts-walkin-periksa',
+      },
+    ])
+
+    const allRes = await client.get('/admin/pesanan').loginAs(owner).withInertia()
+    allRes.assertStatus(200)
+    const allCounts = (allRes.inertiaProps as any).orders.stageCounts
+    assert.equal(allCounts.all, 3)
+    assert.equal(allCounts.jemput, 1)
+    assert.equal(allCounts.cuci, 1)
+    assert.equal(allCounts.periksa, 1)
+
+    const onlineRes = await client
+      .get('/admin/pesanan?source=online&stage=jemput')
+      .loginAs(owner)
+      .withInertia()
+    onlineRes.assertStatus(200)
+    const onlineProps = onlineRes.inertiaProps as any
+    assert.equal(onlineProps.orders.stageCounts.all, 2)
+    assert.equal(onlineProps.orders.stageCounts.jemput, 1)
+    assert.equal(onlineProps.orders.stageCounts.cuci, 1)
+    assert.equal(onlineProps.orders.stageCounts.periksa, 0)
+    assert.equal(onlineProps.orders.meta.total, 1)
+
+    const searchRes = await client
+      .get('/admin/pesanan?search=Walkin%20Unique&stage=cuci')
+      .loginAs(owner)
+      .withInertia()
+    searchRes.assertStatus(200)
+    const searchProps = searchRes.inertiaProps as any
+    assert.equal(searchProps.orders.stageCounts.all, 1)
+    assert.equal(searchProps.orders.stageCounts.periksa, 1)
+    assert.equal(searchProps.orders.stageCounts.cuci, 0)
+    assert.equal(searchProps.orders.meta.total, 0)
+  })
 })

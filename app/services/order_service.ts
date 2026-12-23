@@ -18,7 +18,7 @@ import { PaymentStatus, PaymentStatusLabel } from '#enums/payment_status_enum'
 import { PhotoKind, PhotoKindLabel } from '#enums/photo_kind_enum'
 import { ReturnMethod, ReturnMethodLabel } from '#enums/return_method_enum'
 import { Role } from '#enums/role_enum'
-import { ZONE } from '#helpers/opening_hours'
+import { shortJakartaTime, ZONE } from '#helpers/opening_hours'
 import { cancelledByShopText, orderReceivedText, whatsappMessageUrl } from '#helpers/order_messages'
 import { signalOrderChanged } from '#helpers/order_signals'
 import { maskPhone, normalizePhone } from '#helpers/phone'
@@ -95,10 +95,12 @@ export type OwnerOrderListItem = {
   paymentStatusLabel: string | null
   createdAtIso: string
   createdAtLabel: string
+  shortCreatedAtLabel: string
 }
 
 export type OwnerOrderListPage = {
   items: OwnerOrderListItem[]
+  stageCounts: { all: number } & Record<OrderStage, number>
   meta: {
     total: number
     perPage: number
@@ -188,6 +190,7 @@ export type OwnerOrderDetail = {
     actorName: string
     note: string | null
     createdAtLabel: string
+    shortCreatedAtLabel: string
   }>
   photos: Array<{
     id: number
@@ -850,27 +853,16 @@ export default class OrderService {
       options.source && VALID_SOURCES.has(options.source) ? (options.source as OrderSource) : null
     const search = options.search?.trim() ?? ''
 
-    const query = Order.query()
-      .preload('user')
-      .preload('bills', (billQuery) => {
-        billQuery.whereNull('replacedAt').orderBy('id', 'desc')
-      })
-      .preload('payments', (paymentQuery) => {
-        paymentQuery.orderBy('id', 'desc')
-      })
-      .orderBy('createdAt', 'desc')
-      .orderBy('id', 'desc')
-
-    if (stage) {
-      query.whereIn('status', statusesForStage(stage))
-    }
+    const nowJakarta = DateTime.now().setZone(ZONE)
+    // Shared base query with source & search filters (ignoring stage) so stageCounts and list always agree.
+    const baseQuery = Order.query()
     if (source) {
-      query.where('source', source)
+      baseQuery.where('source', source)
     }
     if (search.length > 0) {
       const orderIdMatch = parseOrderSearchId(search)
       const normalizedPhone = normalizePhone(search)
-      query.where((builder) => {
+      baseQuery.where((builder) => {
         builder.whereHas('user', (userQuery) => {
           userQuery.whereILike('full_name', `%${search}%`)
           if (normalizedPhone.length >= 3) {
@@ -883,7 +875,46 @@ export default class OrderService {
       })
     }
 
-    const paginated = await query.paginate(page, perPage)
+    const stageRows = await baseQuery
+      .clone()
+      .select('status')
+      .count('* as total')
+      .groupBy('status')
+      .pojo<{ status: OrderStatus; total: string | number }>()
+
+    const stageCounts: { all: number } & Record<OrderStage, number> = {
+      all: 0,
+      [OrderStage.JEMPUT]: 0,
+      [OrderStage.PERIKSA]: 0,
+      [OrderStage.BAYAR]: 0,
+      [OrderStage.CUCI]: 0,
+      [OrderStage.ANTAR]: 0,
+      [OrderStage.SELESAI]: 0,
+      [OrderStage.BATAL]: 0,
+    }
+    for (const row of stageRows) {
+      const count = Number(row.total ?? 0)
+      stageCounts.all += count
+      stageCounts[OrderStageOf[row.status]] += count
+    }
+
+    const listQuery = baseQuery
+      .clone()
+      .preload('user')
+      .preload('bills', (billQuery) => {
+        billQuery.whereNull('replacedAt').orderBy('id', 'desc')
+      })
+      .preload('payments', (paymentQuery) => {
+        paymentQuery.orderBy('id', 'desc')
+      })
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+
+    if (stage) {
+      listQuery.whereIn('status', statusesForStage(stage))
+    }
+
+    const paginated = await listQuery.paginate(page, perPage)
     const items: OwnerOrderListItem[] = paginated.all().map((order) => {
       const activeBill = order.bills[0] ?? null
       const latestPayment =
@@ -909,11 +940,16 @@ export default class OrderService {
           : null,
         createdAtIso: order.createdAt.toISO() ?? '',
         createdAtLabel: createdJakarta.toFormat('d LLL yyyy, HH.mm'),
+        shortCreatedAtLabel: shortJakartaTime(createdJakarta, nowJakarta, {
+          includeDayForToday: true,
+          includeTimeForYesterday: true,
+        }),
       }
     })
 
     return {
       items,
+      stageCounts,
       meta: {
         total: paginated.total,
         perPage: paginated.perPage,
@@ -1045,14 +1081,22 @@ export default class OrderService {
         note: payment.note,
         recordedByName: payment.recordedBy?.fullName ?? null,
       })),
-      events: order.events.map((event) => ({
-        id: event.id,
-        status: event.status,
-        statusLabel: OrderStatusLabel[event.status],
-        actorName: event.actor?.fullName ?? 'Sistem',
-        note: event.note,
-        createdAtLabel: event.createdAt.setZone(ZONE).setLocale('id').toFormat('d LLL yyyy, HH.mm'),
-      })),
+      events: order.events.map((event) => {
+        const createdJakarta = event.createdAt.setZone(ZONE).setLocale('id')
+        return {
+          id: event.id,
+          status: event.status,
+          statusLabel: OrderStatusLabel[event.status],
+          actorName: event.actor?.fullName ?? 'Sistem',
+          note: event.note,
+          createdAtLabel: createdJakarta.toFormat('d LLL yyyy, HH.mm'),
+          shortCreatedAtLabel: shortJakartaTime(createdJakarta, DateTime.now().setZone(ZONE), {
+            includeDayForToday: true,
+            includeTimeForYesterday: true,
+            includeTimeForOlder: true,
+          }),
+        }
+      }),
       photos: order.photos.map((photo) => ({
         id: photo.id,
         kind: photo.kind,
