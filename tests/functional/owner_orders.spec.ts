@@ -228,4 +228,91 @@ test.group('Owner orders routes (OWN-3)', (group) => {
     assert.equal(searchProps.orders.stageCounts.cuci, 0)
     assert.equal(searchProps.orders.meta.total, 0)
   })
+
+  test('detail caps customer history at 5 with count and index filters strictly by pelanggan user id (OWN-3)', async ({
+    client,
+    assert,
+  }) => {
+    const owner = await User.create({
+      fullName: 'Owner History',
+      phone: '6281200008101',
+      password: 'password123',
+      role: Role.ADMIN,
+      isActive: true,
+    })
+    const customerA = await User.create({
+      fullName: 'Nama Sama Persis',
+      phone: '6281200008102',
+      password: 'password123',
+      role: Role.CUSTOMER,
+      isActive: true,
+    })
+    const customerB = await User.create({
+      fullName: 'Nama Sama Persis',
+      phone: '6281200008103',
+      password: 'password123',
+      role: Role.CUSTOMER,
+      isActive: true,
+    })
+
+    const createdA = await Order.createMany(
+      Array.from({ length: 8 }, (_, idx) => ({
+        userId: customerA.id,
+        source: idx % 2 === 0 ? OrderSource.ONLINE : OrderSource.WALK_IN,
+        status: idx < 2 ? OrderStatus.AWAITING_PICKUP : OrderStatus.COMPLETED,
+        returnMethod: ReturnMethod.DELIVERY,
+        requestKey: `hist-a-${idx}`,
+      }))
+    )
+    await Order.create({
+      userId: customerB.id,
+      source: OrderSource.ONLINE,
+      status: OrderStatus.AWAITING_PICKUP,
+      returnMethod: ReturnMethod.DELIVERY,
+      requestKey: 'hist-b-0',
+    })
+
+    // (a) Detail caps customerHistory at 5 rows and reports 7 other orders.
+    const showRes = await client
+      .get(`/admin/pesanan/${createdA[0].id}`)
+      .loginAs(owner)
+      .withInertia()
+    showRes.assertStatus(200)
+    const showProps = showRes.inertiaProps as any
+    assert.lengthOf(showProps.order.customerHistory, 5)
+    assert.equal(showProps.order.customerHistoryCount, 7)
+
+    // (b) Index filtered by pelanggan=<customerA.id> excludes customerB even with the same fullName.
+    const filteredRes = await client
+      .get(`/admin/pesanan?pelanggan=${customerA.id}`)
+      .loginAs(owner)
+      .withInertia()
+    filteredRes.assertStatus(200)
+    const filteredProps = filteredRes.inertiaProps as any
+    assert.equal(filteredProps.orders.meta.total, 8)
+    assert.equal(filteredProps.orders.stageCounts.all, 8)
+    assert.equal(filteredProps.orders.stageCounts.jemput, 2)
+    assert.equal(filteredProps.orders.stageCounts.selesai, 6)
+    assert.equal(filteredProps.orders.filteredCustomer.id, customerA.id)
+    assert.isTrue(filteredProps.orders.items.every((item: any) => item.customerId === customerA.id))
+
+    // Invalid and unknown pelanggan values are ignored without an error page.
+    const invalidRes = await client
+      .get('/admin/pesanan?pelanggan=bukan-angka')
+      .loginAs(owner)
+      .withInertia()
+    invalidRes.assertStatus(200)
+    const invalidProps = invalidRes.inertiaProps as any
+    assert.equal(invalidProps.orders.meta.total, 9)
+    assert.isNull(invalidProps.orders.filteredCustomer)
+
+    const unknownRes = await client
+      .get('/admin/pesanan?pelanggan=99999999')
+      .loginAs(owner)
+      .withInertia()
+    unknownRes.assertStatus(200)
+    const unknownProps = unknownRes.inertiaProps as any
+    assert.equal(unknownProps.orders.meta.total, 9)
+    assert.isNull(unknownProps.orders.filteredCustomer)
+  })
 })

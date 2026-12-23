@@ -541,5 +541,27 @@ test.group(
         .loginAs(owner)
       response.assertStatus(409)
     })
+
+    test('GET /beranda caps activeOrders at 5 and recentOrders at 3 with total counts (CUST-1)', async ({
+      client,
+      assert,
+    }) => {
+      const owner = await createUser('6281200000799')
+      for (let i = 0; i < 6; i++) {
+        await createSampleOrder(owner, OrderStatus.AWAITING_PICKUP, `home-active-${i}`)
+      }
+      for (let i = 0; i < 4; i++) {
+        await createSampleOrder(owner, OrderStatus.COMPLETED, `home-done-${i}`)
+      }
+
+      const response = await client.get('/beranda').loginAs(owner).withInertia()
+      response.assertStatus(200)
+      response.assertInertiaComponent('customer/dashboard')
+      const props = response.inertiaProps as any
+      assert.lengthOf(props.activeOrders, 5)
+      assert.equal(props.activeCount, 6)
+      assert.lengthOf(props.recentOrders, 3)
+      assert.equal(props.completedCount, 4)
+    })
   }
 )
