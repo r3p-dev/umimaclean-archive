@@ -1669,3 +1669,35 @@ Built the shared owner table/pagination and floating bulk-action bar organisms, 
 - `owner_orders_bulk_1440.png` — 1440 px Pesanan with 1 row checked and centered floating dark `BulkActionBar` pill.
 - `owner_reconciliation_360.png` — 360 px Rekonsiliasi with `"Perlu dicek (5)"` / `"Semua"` pills, missing-keys note, and stacked rows for all 5 flag types.
 - `owner_reconciliation_1440.png` — 1440 px Rekonsiliasi with desktop `DataTable` columns (`Pembayaran`, `Status`, `Aksi`).
+
+---
+
+## Stop 15: `per` rows-per-page, Pelanggan, and Laporan (D165)
+
+Added the shared `per` (`10 | 25 | 50`, default `25`) pagination helper and `"Tampilkan"` selector, migrated `/admin/pelanggan` onto `DataTable` + `BulkActionBar`, and redesigned `/admin/laporan`. Existing WhatsApp links were left unchanged (deferred per owner).
+
+### Changes
+
+- `app/helpers/pagination.ts` & `tests/unit/pagination.spec.ts` — shared `parsePerPage()` (`10 | 25 | 50`, fallback `25`) and `parsePage()`, wired into `owner_orders`, `activity_logs`, `payment_reconciliation`, `services`, `customers`, and `staff_history` controllers.
+- `inertia/components/organisms/data_table.tsx` — added `"Tampilkan"` `NativeSelect` to `PaginationFooter` (shown when `meta.total > 10`), resetting to page 1 on change and preserving `per` across every page link.
+- `inertia/pages/admin/customers.tsx` — `h1 "Pelanggan"`, `"Nomor HP disamarkan"`, `"Ekspor Excel"`, segment pills + `"Tidak aktif setelah"` threshold pills, search pill, `DataTable` + floating `BulkActionBar` (`"Kirim pengingat"` opening existing preview with per-customer `wa.me` links), and preserved password reset card.
+- `inertia/pages/admin/reports.tsx` — `h1 "Laporan"`, period preset pills (`7`, `14`, `30` hari) + responsive date range inputs, `"Ekspor Excel"`, 3 stat cards (`Uang masuk`, `Biaya operasional`, `Laba`), `"Omzet per hari"` plain-div bars inside a keyboard-focusable scroll region + `sr-only` list, proportional `"Cara bayar"` split bar, `"Layanan teratas"`, and `"Biaya operasional"` with existing add/edit/delete dialogs.
+- `tests/functional/owner_customers.spec.ts` — added test verifying `per=10` and invalid `per=999` fallback to `25`.
+- `tests/browser/m10b_stop2_flow.spec.ts` — updated checkbox & bulk button selectors.
+
+### Verification
+
+| Criterion | Status | Log / Notes |
+| --- | --- | --- |
+| `pagination.spec.ts` (2/2) & `owner_customers.spec.ts` (5/5) | PASS | Verified in turn |
+| `m10b_stop2_flow.spec.ts` & `m10b_stop3_flow.spec.ts` | PASS | Zero overflow at 360/1440 px, zero axe violations |
+| `npm run check && npm run knip` | FAIL (2 failures fixed) | `tmp/evidence/M13/logs/stop15-check-knip-2.log`: 549/551 passed (`keyboard_pass` passed on re-run; `thesis_toggles_flow` caught `resetResult.maskedPhone`) |
+| `keyboard_pass.spec.ts` & `thesis_toggles_flow.spec.ts` | PASS | `stop15-retest.log` (`keyboard_pass`) & `stop15-final.log` (`thesis_toggles_flow` 2/2) |
+| `npm run typecheck && npm run knip` | PASS | `stop15-final.log` (`typecheck`) & `stop15-knip.log` (`knip` exit 0 after removing unused `stat_card.tsx`) |
+
+### Screenshots (Stop 15)
+
+- `m10b-stop2-customers-1440.png` — 1440 px Pelanggan: segment & threshold pills, search pill, `DataTable` with masked phones and `"Diingatkan"` lines, and password reset card below.
+- `m10b-stop2-customers-360.png` — 360 px Pelanggan: scrollable segment pills, wrapped threshold pills, search pill, stacked customer cards, and password reset card without overflow.
+- `m10b-stop3-reports-1440.png` — 1440 px Laporan: period pills + date inputs, 3 stat cards, `"Omzet per hari"` bars, `"Cara bayar"` bar, `"Layanan teratas"`, and `"Biaya operasional"` card.
+- `m10b-stop3-reports-360.png` — 360 px Laporan: responsive 2-col date inputs + full-width `"Terapkan"`, 2-col stat cards, scrollable bar chart, and stacked cards without overflow.
