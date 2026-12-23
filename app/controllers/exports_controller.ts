@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import ExportService from '#services/export_service'
+import { ownerOrderCustomerFilterValidator } from '#validators/order_validator'
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -9,10 +10,14 @@ export default class ExportsController {
   constructor(protected exportService: ExportService) {}
 
   async orders({ request, response }: HttpContext) {
+    const { pelanggan: customerId } = await ownerOrderCustomerFilterValidator.validate({
+      pelanggan: request.input('pelanggan'),
+    })
     const buffer = await this.exportService.exportOrders({
       stage: (request.input('stage') as string | undefined) ?? null,
       source: (request.input('source') as string | undefined) ?? null,
       search: (request.input('search') as string | undefined) ?? null,
+      customerId: customerId ?? null,
     })
 
     response.header('Content-Type', XLSX_MIME)

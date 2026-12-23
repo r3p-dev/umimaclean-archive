@@ -100,4 +100,22 @@ export const ownerBulkMoveOrdersValidator = vine.create({
   targetStatus: vine.enum([OrderStatus.IN_INSPECTION, OrderStatus.COMPLETED] as const),
 })
 
+// OWN-3: optional `pelanggan` query param on /admin/pesanan and its Excel export.
+// Invalid values become undefined (ignored, no error page).
+function toOptionalCustomerId(value: unknown): number | undefined {
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return undefined
+  }
+  const text = String(value).trim()
+  if (!/^\d{1,9}$/.test(text)) {
+    return undefined
+  }
+  const parsed = Number(text)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined
+}
+
+export const ownerOrderCustomerFilterValidator = vine.create({
+  pelanggan: vine.number().parse(toOptionalCustomerId).optional(),
+})
+
 export type OrderDraft = Infer<typeof createOrderValidator>

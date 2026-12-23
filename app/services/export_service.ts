@@ -18,11 +18,13 @@ export default class ExportService {
     stage?: string | null
     source?: string | null
     search?: string | null
+    customerId?: number | null
   }): Promise<Buffer> {
     const result = await this.orderService.listOwnerOrders({
       stage: options.stage,
       source: options.source,
       search: options.search,
+      customerId: options.customerId,
       page: 1,
       perPage: 2000,
     })

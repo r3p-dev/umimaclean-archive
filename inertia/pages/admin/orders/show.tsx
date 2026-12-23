@@ -327,8 +327,8 @@ export default function AdminOrderShow({ order }: Props) {
                           className="aspect-square w-full rounded-2xl object-cover"
                         />
                       ) : (
-                        <div className="flex aspect-square items-center justify-center rounded-2xl bg-muted text-xs text-muted-foreground">
-                          Foto dihapus
+                        <div className="flex aspect-square items-center justify-center rounded-2xl bg-muted px-3 text-center text-xs text-muted-foreground">
+                          Foto dihapus otomatis setelah 90 hari
                         </div>
                       )}
                       <figcaption className="text-xs text-muted-foreground">
@@ -342,7 +342,21 @@ export default function AdminOrderShow({ order }: Props) {
 
             {order.customerHistory.length > 0 && (
               <section className="flex flex-col gap-3">
-                <h2 className="text-lg font-bold tracking-tight">Riwayat pesanan pelanggan</h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-lg font-bold tracking-tight">Riwayat pesanan pelanggan</h2>
+                  {order.customerHistoryCount > 5 && (
+                    <Link
+                      href={urlFor(
+                        'admin.orders.index',
+                        {},
+                        { qs: { pelanggan: order.customer.id } }
+                      )}
+                      className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                    >
+                      Lihat semua ({order.customerHistoryCount})
+                    </Link>
+                  )}
+                </div>
                 <ul className="divide-y divide-border rounded-3xl bg-card px-5 py-2 sm:px-6">
                   {order.customerHistory.map((item) => (
                     <li

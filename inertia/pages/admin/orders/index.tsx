@@ -38,6 +38,7 @@ type Props = {
     stage: string
     source: string
     search: string
+    pelanggan: string
   }
 }
 
@@ -74,16 +75,23 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
     isDirty: bulkCancelOpen || selectedIds.length > 0,
   })
 
-  function navigateWithFilters(next: { stage?: string; source?: string; search?: string }) {
+  function navigateWithFilters(next: {
+    stage?: string
+    source?: string
+    search?: string
+    pelanggan?: string
+  }) {
     const stage = next.stage !== undefined ? next.stage : filters.stage
     const source = next.source !== undefined ? next.source : filters.source
     const search = next.search !== undefined ? next.search : filters.search
+    const pelanggan = next.pelanggan !== undefined ? next.pelanggan : filters.pelanggan
     router.get(
       baseUrl,
       {
         stage: stage || undefined,
         source: source || undefined,
         search: search || undefined,
+        pelanggan: pelanggan || undefined,
       },
       { preserveState: true, preserveScroll: true }
     )
@@ -144,6 +152,7 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
     if (filters.stage) params.set('stage', filters.stage)
     if (filters.source) params.set('source', filters.source)
     if (filters.search) params.set('search', filters.search)
+    if (filters.pelanggan) params.set('pelanggan', filters.pelanggan)
     if (targetPage > 1) params.set('page', String(targetPage))
     const query = params.toString()
     return query ? `${baseUrl}?${query}` : baseUrl
@@ -170,6 +179,7 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
                   stage: filters.stage || undefined,
                   source: filters.source || undefined,
                   search: filters.search || undefined,
+                  pelanggan: filters.pelanggan || undefined,
                 },
               }
             )}
@@ -249,6 +259,19 @@ export default function AdminOrdersIndex({ orders, stages, sources, filters }: P
             </form>
 
             <nav aria-label="Filter sumber pesanan" className="flex flex-wrap gap-2">
+              {orders.filteredCustomer && (
+                <span className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-primary/30 bg-accent py-1 pr-1.5 pl-4 text-sm font-semibold text-primary">
+                  <span>Pelanggan: {orders.filteredCustomer.fullName}</span>
+                  <button
+                    type="button"
+                    aria-label="Hapus filter pelanggan"
+                    onClick={() => navigateWithFilters({ pelanggan: '' })}
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-full text-primary outline-none hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <IconX aria-hidden="true" className="size-4" />
+                  </button>
+                </span>
+              )}
               <button
                 type="button"
                 aria-pressed={filters.source === ''}

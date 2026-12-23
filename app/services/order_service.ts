@@ -100,6 +100,7 @@ export type OwnerOrderListItem = {
 
 export type OwnerOrderListPage = {
   items: OwnerOrderListItem[]
+  filteredCustomer: { id: number; fullName: string } | null
   stageCounts: { all: number } & Record<OrderStage, number>
   meta: {
     total: number
@@ -199,6 +200,7 @@ export type OwnerOrderDetail = {
     createdAtLabel: string
     hasFile: boolean
   }>
+  customerHistoryCount: number
   customerHistory: Array<{
     id: number
     number: string
@@ -842,6 +844,7 @@ export default class OrderService {
     stage?: string | null
     source?: string | null
     search?: string | null
+    customerId?: number | null
     page?: number
     perPage?: number
   }): Promise<OwnerOrderListPage> {
@@ -852,10 +855,20 @@ export default class OrderService {
     const source =
       options.source && VALID_SOURCES.has(options.source) ? (options.source as OrderSource) : null
     const search = options.search?.trim() ?? ''
+    const filteredCustomerRecord =
+      options.customerId && Number.isInteger(options.customerId) && options.customerId > 0
+        ? await User.query().select('id', 'fullName').where('id', options.customerId).first()
+        : null
+    const filteredCustomer = filteredCustomerRecord
+      ? { id: filteredCustomerRecord.id, fullName: filteredCustomerRecord.fullName }
+      : null
 
     const nowJakarta = DateTime.now().setZone(ZONE)
-    // Shared base query with source & search filters (ignoring stage) so stageCounts and list always agree.
+    // Shared base query with customer, source & search filters (ignoring stage) so stageCounts and list always agree.
     const baseQuery = Order.query()
+    if (filteredCustomer) {
+      baseQuery.where('user_id', filteredCustomer.id)
+    }
     if (source) {
       baseQuery.where('source', source)
     }
@@ -949,6 +962,7 @@ export default class OrderService {
 
     return {
       items,
+      filteredCustomer,
       stageCounts,
       meta: {
         total: paginated.total,
@@ -979,13 +993,15 @@ export default class OrderService {
       .preload('payments', (q) => q.preload('recordedBy').orderBy('id', 'desc'))
       .firstOrFail()
 
-    const historyRows = await Order.query()
-      .where('userId', order.userId)
-      .whereNot('id', order.id)
+    const historyQuery = Order.query().where('userId', order.userId).whereNot('id', order.id)
+    const historyCountRow = await historyQuery.clone().count('* as total').first()
+    const customerHistoryCount = Number(historyCountRow?.$extras.total ?? 0)
+    const historyRows = await historyQuery
+      .clone()
       .preload('bills', (q) => q.whereNull('replacedAt').orderBy('id', 'desc'))
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
-      .limit(20)
+      .limit(5)
 
     const activeBill = order.bills.find((b) => b.replacedAt === null) ?? null
     const pickupScheduleLabel =
@@ -1104,6 +1120,7 @@ export default class OrderService {
         createdAtLabel: photo.createdAt.setZone(ZONE).setLocale('id').toFormat('d LLL yyyy, HH.mm'),
         hasFile: photo.prunedAt === null && photo.diskPath !== null,
       })),
+      customerHistoryCount,
       customerHistory: historyRows.map((row) => ({
         id: row.id,
         number: row.number(),

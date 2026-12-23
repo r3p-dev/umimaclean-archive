@@ -8,6 +8,7 @@ import {
   ownerBulkCancelOrdersValidator,
   ownerBulkMoveOrdersValidator,
   ownerCancelOrderValidator,
+  ownerOrderCustomerFilterValidator,
 } from '#validators/order_validator'
 import { ownerPaymentCorrectionValidator } from '#validators/payment_validator'
 
@@ -42,10 +43,15 @@ export default class OwnerOrdersController {
     const search = typeof rawSearch === 'string' && rawSearch.trim() ? rawSearch.trim() : null
     const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1
 
+    const { pelanggan: customerId } = await ownerOrderCustomerFilterValidator.validate({
+      pelanggan: request.input('pelanggan'),
+    })
+
     const orders = await this.orderService.listOwnerOrders({
       stage,
       source,
       search,
+      customerId: customerId ?? null,
       page,
       perPage: 25,
     })
@@ -63,6 +69,7 @@ export default class OwnerOrdersController {
         stage: stage ?? '',
         source: source ?? '',
         search: search ?? '',
+        pelanggan: orders.filteredCustomer ? String(orders.filteredCustomer.id) : '',
       },
     })
   }

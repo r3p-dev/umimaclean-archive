@@ -59,12 +59,14 @@ export default class OrdersController {
   async home({ auth, inertia }: HttpContext) {
     const user = auth.getUserOrFail()
     const counts = await Order.countCustomerFilters(user.id)
-    const activeOrders = await Order.forCustomerList(user.id, 'aktif', '').exec()
+    const activeOrders = await Order.forCustomerList(user.id, 'aktif', '').limit(5)
     const recentOrders = await Order.forCustomerList(user.id, 'selesai', '').limit(3)
     const addresses = await this.addressService.listAddresses(user)
 
     return inertia.render('customer/dashboard', {
       totalOrders: counts.semua,
+      activeCount: counts.aktif,
+      completedCount: counts.selesai,
       activeOrders: OrderSummaryTransformer.transform(activeOrders),
       recentOrders: OrderSummaryTransformer.transform(recentOrders),
       addresses: AddressTransformer.transform(addresses),

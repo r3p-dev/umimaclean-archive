@@ -368,11 +368,15 @@ function WelcomeDashboard({
 
 export default function CustomerDashboard({
   totalOrders,
+  activeCount,
+  completedCount,
   activeOrders,
   recentOrders,
   addresses,
 }: {
   totalOrders: number
+  activeCount: number
+  completedCount: number
   activeOrders: Data.OrderSummary[]
   recentOrders: Data.OrderSummary[]
   addresses: Data.Address[]
@@ -405,10 +409,20 @@ export default function CustomerDashboard({
         <div className={MAIN_COLUMN}>
           {featuredOrder && (
             <section className="flex flex-col gap-3">
-              <SectionTitle>
-                Pesanan aktif{' '}
-                <span className="font-medium text-muted-foreground">· {activeOrders.length}</span>
-              </SectionTitle>
+              <div className="flex items-center justify-between gap-3">
+                <SectionTitle>
+                  Pesanan aktif{' '}
+                  <span className="font-medium text-muted-foreground">· {activeCount}</span>
+                </SectionTitle>
+                {activeCount > 5 && (
+                  <Link
+                    href={urlFor('customer.orders.index', {}, { qs: { status: 'aktif' } })}
+                    className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    Lihat semua ({activeCount})
+                  </Link>
+                )}
+              </div>
               <ActiveOrderCard order={featuredOrder} />
               {activeOrders
                 .filter((order) => order.id !== featuredOrder.id)
@@ -423,7 +437,17 @@ export default function CustomerDashboard({
 
           {recentOrders.length > 0 && (
             <section className="flex flex-col gap-3">
-              <SectionTitle>Terakhir selesai</SectionTitle>
+              <div className="flex items-center justify-between gap-3">
+                <SectionTitle>Terakhir selesai</SectionTitle>
+                {completedCount > recentOrders.length && (
+                  <Link
+                    href={urlFor('customer.orders.index', {}, { qs: { status: 'selesai' } })}
+                    className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    Lihat semua ({completedCount})
+                  </Link>
+                )}
+              </div>
               <ul className="divide-y divide-border rounded-3xl bg-card px-5">
                 {recentOrders.map((order) => (
                   <li key={order.id} className="flex items-center gap-3.5 py-3.5">
