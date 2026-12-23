@@ -1605,3 +1605,34 @@ Before screenshots saved in `tmp/evidence/M13/before-stop12/`; after screenshots
 - Mobile menu sheet radius is `rounded-l-3xl` (24 px, matching D156) instead of `rounded-l-[26px]`, staying on Tailwind's scale.
 - Warning banner uses `rounded-3xl` (24 px) instead of `rounded-[22px]`, reusing `bg-amber-50 text-amber-900` from `note.tsx`.
 - Profile `"Dipakai untuk masuk dan menerima kabar pesanan."` hint currently renders only for customers (`area === 'customer'`).
+
+---
+
+## Stop 13: Pesanan and Detail pesanan (D162)
+
+Redesigned `/admin/pesanan` and `/admin/pesanan/:id` from the approved owner boards while keeping all bulk actions, Excel export, payment correction, and order cancel rules intact.
+
+### Changes
+
+- `app/helpers/opening_hours.ts` — extracted `shortJakartaTime()` helper (reused by `OwnerReportService.listActivityLogs()` and `OrderService`).
+- `app/services/owner_report_service.ts` — replaced local `shortActivityTime()` with `shortJakartaTime()`.
+- `app/services/order_service.ts` — added `stageCounts` computed from the shared `baseQuery` (source + search filters, ignoring stage) via one grouped count, added `shortCreatedAtLabel` on list items and events (existing `events.actorName` eager-loaded with `'Sistem'` fallback).
+- `inertia/pages/admin/orders/index.tsx` — `h1 "Pesanan"`, order count, outline `"Ekspor Excel"` pill, pill search input, source pills (`Semua sumber`, `Online`, `Di toko`), scrollable stage pills with counts (`Semua`, `Jemput`, `Periksa`, `Bayar`, `Cuci`, `Antar`, `Selesai`, `Batal`), white `rounded-3xl` table card with desktop header row and stacked phone rows, bulk action bar (`Batal pilih`, `Pindah ke Periksa`, `Pindah ke Selesai`, `Batalkan terpilih`), and existing bulk cancel dialog.
+- `inertia/pages/admin/orders/show.tsx` — back link `< Pesanan`, mono order number + status chip, metadata line, `Barang & layanan` card + declared items note, `Jemput & antar` card, `Foto bukti`, `Riwayat pesanan pelanggan`, sticky right `<aside aria-label="Ringkasan dan riwayat pesanan">` with summary card (`Total`, `Pembayaran` showing `channel || methodLabel`, `Koreksi pembayaran`, `Batalkan pesanan`), and dark `bg-sidebar rounded-4xl` `Riwayat status` timeline.
+- `tests/functional/owner_orders.spec.ts` — added functional test confirming `stageCounts` respects `source` and `search` filters while ignoring `stage`.
+- `tests/browser/owner_stop2_flow.spec.ts` & `tests/browser/journeys/owner_journey.spec.ts` — updated copy/dialog button assertions.
+
+### Verification
+
+| Criterion | Status | Log / Notes |
+| --- | --- | --- |
+| `owner_orders.spec.ts` (3/3) | PASS | Includes `stageCounts` filter test |
+| `owner_stop2_flow.spec.ts`, `owner_stop3_flow.spec.ts`, `owner_journey.spec.ts` (3/3) | PASS | `tmp/evidence/M13/logs/stop13-verify-2.log` (zero axe violations) |
+| `npm run lint && npm run typecheck && npm run knip` | PASS | `tmp/evidence/M13/logs/stop13-lint-typecheck-knip.log` |
+
+### Screenshots (Stop 13)
+
+- `owner_orders_1440.png` — 1440 px Pesanan: header with `"Ekspor Excel"`, search pill, source pills, compact stage pills with counts (`Semua 1`, `Jemput 1`, ...), white table card with checkbox, mono order number, customer + `"Hari ini 10.00"`, source, status chip, and `"–"` total.
+- `owner_orders_360.png` — 360 px Pesanan: top bar, search pill, source/stage pills (horizontal scroll), stacked card row with full customer name (`Siti Browser`), `"Hari ini 10.00"`, and status chip without truncation or overflow.
+- `owner_order_detail_1440.png` — 1440 px Detail pesanan: back link, mono number + `"Dibatalkan"` chip, two-column layout with `Barang & layanan` + `Jemput & antar` on the left, summary card and dark `Riwayat status` block (`"Hari ini 10.00 · Budi Santoso"`) on the right.
+- `owner_order_detail_360.png` — 360 px Detail pesanan: single-column layout stacking `Barang & layanan`, `Jemput & antar`, summary card, and dark `Riwayat status` block cleanly.
