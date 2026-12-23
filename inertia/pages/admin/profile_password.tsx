@@ -1,25 +1,22 @@
 import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
-import OwnerPageHeader from '~/components/organisms/owner_page_header'
 import { PasswordForm } from '~/components/organisms/account_security'
-import { BackLink } from '~/components/organisms/profile_forms'
+import AccountLayout from '~/components/templates/account_layout'
 import OwnerLayout from '~/components/templates/owner_layout'
+import { ownerAccountItems, ownerProfileLink } from '~/lib/navigation/owner_links'
 
 export default function OwnerProfilePassword() {
   return (
-    <>
+    <AccountLayout items={ownerAccountItems()} active="kata-sandi" back={ownerProfileLink()}>
       <Head title="Kata Sandi" />
-      <OwnerPageHeader title="Kata sandi" />
-      <div className="flex max-w-2xl flex-col gap-4">
-        <BackLink area="admin" to="edit" />
-        <PasswordForm />
-      </div>
-    </>
+      <h2 className="text-2xl leading-tight font-bold tracking-tight">Kata sandi</h2>
+      <PasswordForm />
+    </AccountLayout>
   )
 }
 
 OwnerProfilePassword.layout = (page: ReactNode) => (
-  <OwnerLayout active="profil" title="Kata sandi">
+  <OwnerLayout active="profil" title="Profil">
     {page}
   </OwnerLayout>
 )

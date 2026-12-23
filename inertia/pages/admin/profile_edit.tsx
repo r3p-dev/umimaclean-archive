@@ -1,25 +1,22 @@
 import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
-import OwnerPageHeader from '~/components/organisms/owner_page_header'
-import { BackLink, PasswordLink, ProfileDetailsCard } from '~/components/organisms/profile_forms'
+import { ProfileDetailsCard } from '~/components/organisms/profile_forms'
+import AccountLayout from '~/components/templates/account_layout'
 import OwnerLayout from '~/components/templates/owner_layout'
+import { ownerAccountItems, ownerProfileLink } from '~/lib/navigation/owner_links'
 
 export default function OwnerProfileEdit() {
   return (
-    <>
-      <Head title="Ubah Profil" />
-      <OwnerPageHeader title="Ubah profil" />
-      <div className="flex max-w-2xl flex-col gap-4">
-        <BackLink area="admin" to="show" />
-        <ProfileDetailsCard area="admin" heading={<h2>Data diri</h2>} />
-        <PasswordLink area="admin" />
-      </div>
-    </>
+    <AccountLayout items={ownerAccountItems()} active="data-diri" back={ownerProfileLink()}>
+      <Head title="Data Diri" />
+      <h2 className="text-2xl leading-tight font-bold tracking-tight">Data diri</h2>
+      <ProfileDetailsCard area="admin" />
+    </AccountLayout>
   )
 }
 
 OwnerProfileEdit.layout = (page: ReactNode) => (
-  <OwnerLayout active="profil" title="Ubah profil">
+  <OwnerLayout active="profil" title="Profil">
     {page}
   </OwnerLayout>
 )

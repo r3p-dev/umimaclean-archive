@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { usePage } from '@inertiajs/react'
 import { Form, Link } from '@adonisjs/inertia/react'
-import { IconArrowLeft, IconChevronRight, IconLock } from '@tabler/icons-react'
 import { cn } from 'cn'
 import CsrfField from '~/components/atoms/csrf_field'
 import PasswordInput from '~/components/molecules/password_input'
@@ -17,31 +16,6 @@ import { formatPhoneDisplay } from '~/lib/phone'
 // adds its own layout, names its area and passes a card heading where its own title does not say it.
 function useProfileRoutes(area: ProfileArea) {
   return { user: usePage().props.user, routes: PROFILE_ROUTES[area] }
-}
-
-export function BackLink({ area, to }: { area: ProfileArea; to: 'show' | 'edit' }) {
-  const { routes } = useProfileRoutes(area)
-  return (
-    <Link
-      route={routes[to]}
-      className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-medium text-foreground/80 hover:text-foreground"
-    >
-      <IconArrowLeft className="size-4.5" />
-      {to === 'show' ? 'Profil' : 'Ubah profil'}
-    </Link>
-  )
-}
-
-export function EditProfileLink({ area }: { area: ProfileArea }) {
-  const { routes } = useProfileRoutes(area)
-  return (
-    <Link
-      route={routes.edit}
-      className="inline-flex h-11 items-center rounded-md border border-border bg-background px-3 text-base font-medium shadow-xs hover:bg-muted"
-    >
-      Ubah
-    </Link>
-  )
 }
 
 export function ProfileDetailsCard({ area, heading }: { area: ProfileArea; heading?: ReactNode }) {
@@ -100,26 +74,6 @@ export function ProfileDetailsCard({ area, heading }: { area: ProfileArea; headi
         )}
       </Form>
     </Card>
-  )
-}
-
-// Staff and the owner reach the password page from "Ubah profil"; customers have it in their menu.
-export function PasswordLink({ area }: { area: ProfileArea }) {
-  const { routes } = useProfileRoutes(area)
-  return (
-    <Link
-      route={routes.password}
-      className="flex min-h-16 items-center gap-3.5 rounded-3xl bg-card px-5 py-3 hover:bg-muted"
-    >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-foreground/80">
-        <IconLock aria-hidden="true" className="size-5" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col leading-snug">
-        <span className="font-bold">Kata sandi</span>
-        <span className="text-sm text-muted-foreground">Ganti kata sandi akun</span>
-      </span>
-      <IconChevronRight aria-hidden="true" className="size-4.5 shrink-0 text-muted-foreground" />
-    </Link>
   )
 }
 

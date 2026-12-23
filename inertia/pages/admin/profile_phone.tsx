@@ -1,24 +1,22 @@
 import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
-import OwnerPageHeader from '~/components/organisms/owner_page_header'
-import { BackLink, PhoneChangeCard } from '~/components/organisms/profile_forms'
+import { PhoneChangeCard } from '~/components/organisms/profile_forms'
+import AccountLayout from '~/components/templates/account_layout'
 import OwnerLayout from '~/components/templates/owner_layout'
+import { ownerAccountItems, ownerProfileLink } from '~/lib/navigation/owner_links'
 
 export default function OwnerProfilePhone() {
   return (
-    <>
+    <AccountLayout items={ownerAccountItems()} active="data-diri" back={ownerProfileLink()}>
       <Head title="Ganti Nomor WhatsApp" />
-      <OwnerPageHeader title="Ganti nomor WhatsApp" />
-      <div className="flex max-w-2xl flex-col gap-4">
-        <BackLink area="admin" to="edit" />
-        <PhoneChangeCard area="admin" />
-      </div>
-    </>
+      <h2 className="text-2xl leading-tight font-bold tracking-tight">Ganti nomor WhatsApp</h2>
+      <PhoneChangeCard area="admin" />
+    </AccountLayout>
   )
 }
 
 OwnerProfilePhone.layout = (page: ReactNode) => (
-  <OwnerLayout active="profil" title="Ganti nomor WhatsApp">
+  <OwnerLayout active="profil" title="Profil">
     {page}
   </OwnerLayout>
 )

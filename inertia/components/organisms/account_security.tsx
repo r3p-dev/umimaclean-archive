@@ -1,35 +1,8 @@
-import type { ReactNode } from 'react'
 import { Form } from '@adonisjs/inertia/react'
-import { usePage } from '@inertiajs/react'
 import CsrfField from '~/components/atoms/csrf_field'
 import PasswordInput from '~/components/molecules/password_input'
 import { Button } from '~/components/ui/button'
-import LogoutButton from '~/components/molecules/logout_button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
-import { formatPhone } from '~/lib/phone'
-
-export function AccountIdentityCard({ children }: { children?: ReactNode }) {
-  const user = usePage().props.user
-
-  return (
-    <Card>
-      <CardContent className="flex-row flex-wrap items-start gap-4 sm:flex-nowrap">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-semibold text-accent-foreground">
-          {user?.initials}
-        </span>
-        <span className="flex min-w-0 flex-1 basis-48 flex-col gap-1 self-center sm:basis-0">
-          {/* A long name wraps instead of being cut or running under "Ubah". */}
-          <span data-slot="account-name" className="text-xl leading-snug font-bold wrap-break-word">
-            {user?.fullName}
-          </span>
-          <span className="text-sm text-muted-foreground">{formatPhone(user?.phone ?? '')}</span>
-        </span>
-        {/* On phones "Ubah" goes under the name, aligned with it, so the name has the width. */}
-        {children && <div className="ml-18 sm:ml-0">{children}</div>}
-      </CardContent>
-    </Card>
-  )
-}
+import { Card, CardContent } from '~/components/ui/card'
 
 export function PasswordForm() {
   return (
@@ -74,21 +47,6 @@ export function PasswordForm() {
           </CardContent>
         )}
       </Form>
-    </Card>
-  )
-}
-
-// The last card of every Profil page: signing out, in the same place for every role (D107).
-export function AccountCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Akun</CardTitle>
-        <CardDescription>Keluar dari akun ini di perangkat ini.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <LogoutButton />
-      </CardContent>
     </Card>
   )
 }

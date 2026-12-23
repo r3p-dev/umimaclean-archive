@@ -1,23 +1,17 @@
 import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
-import { AccountCard, AccountIdentityCard } from '~/components/organisms/account_security'
-import OwnerPageHeader from '~/components/organisms/owner_page_header'
-import { EditProfileLink } from '~/components/organisms/profile_forms'
+import { ProfileDetailsCard } from '~/components/organisms/profile_forms'
+import AccountLayout from '~/components/templates/account_layout'
 import OwnerLayout from '~/components/templates/owner_layout'
+import { ownerAccountItems } from '~/lib/navigation/owner_links'
 
-// The same Profil cards as customers and staff (D108).
 export default function OwnerProfile() {
   return (
-    <>
+    <AccountLayout items={ownerAccountItems()} active="data-diri">
       <Head title="Profil" />
-      <OwnerPageHeader title="Profil" />
-      <div className="flex max-w-2xl flex-col gap-4">
-        <AccountIdentityCard>
-          <EditProfileLink area="admin" />
-        </AccountIdentityCard>
-        <AccountCard />
-      </div>
-    </>
+      <h2 className="text-2xl leading-tight font-bold tracking-tight">Data diri</h2>
+      <ProfileDetailsCard area="admin" />
+    </AccountLayout>
   )
 }
 
