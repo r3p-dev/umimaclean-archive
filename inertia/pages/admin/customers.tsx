@@ -6,11 +6,12 @@ import {
   IconCheck,
   IconCopy,
   IconDownload,
-  IconKey,
   IconSearch,
   IconSend,
+  IconUsers,
   IconX,
 } from '@tabler/icons-react'
+import { cn } from 'cn'
 import { toast } from 'sonner'
 import type { OwnerCustomerListPage, OwnerCustomerRow } from '#services/owner_report_service'
 import type { ComeBackReminderPreview } from '#services/reminder_service'
@@ -18,12 +19,11 @@ import { urlFor } from '~/client'
 import CsrfField from '~/components/atoms/csrf_field'
 import Note from '~/components/atoms/note'
 import PhoneInput from '~/components/molecules/phone_input'
-import OwnerPageHeader from '~/components/organisms/owner_page_header'
+import BulkActionBar from '~/components/organisms/bulk_action_bar'
+import DataTable, { buildPageHref, type DataTableColumn } from '~/components/organisms/data_table'
 import OwnerLayout from '~/components/templates/owner_layout'
 import { Badge } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
-import { Checkbox } from '~/components/ui/checkbox'
 import {
   Dialog,
   DialogDescription,
@@ -32,7 +32,6 @@ import {
   DialogTitle,
 } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
-import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle_group'
 import { formatRupiah } from '~/lib/format'
 
 type Props = {
@@ -54,23 +53,11 @@ function readXsrfToken(): string {
   return match ? decodeURIComponent(match.split('=')[1] ?? '') : ''
 }
 
-function segmentBadgeVariant(segment: OwnerCustomerRow['segment']) {
-  if (segment === 'inactive') {
-    return 'destructive' as const
-  }
-  if (segment === 'new') {
-    return 'default' as const
-  }
-  if (segment === 'active') {
-    return 'secondary' as const
-  }
-  return 'outline' as const
-}
-
 export default function AdminCustomers({ customers, filters }: Props) {
   const { flash, props: sharedProps } = usePage()
   const whatsappEnabled = sharedProps.whatsappEnabled ?? true
   const resetResult = flash?.customerPasswordReset
+  const baseUrl = urlFor('admin.customers.index')
 
   const [searchInput, setSearchInput] = useState(filters.search)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
@@ -81,11 +68,11 @@ export default function AdminCustomers({ customers, filters }: Props) {
   const [copied, setCopied] = useState(false)
 
   const segmentTabs = [
-    { key: 'all', label: `Semua (${customers.segmentCounts.all})` },
-    { key: 'inactive', label: `Tidak aktif (${customers.segmentCounts.inactive})` },
-    { key: 'active', label: `Aktif (${customers.segmentCounts.active})` },
-    { key: 'new', label: `Baru 30 hr (${customers.segmentCounts.new})` },
-    { key: 'none', label: `Belum lunas (${customers.segmentCounts.none})` },
+    { key: 'all', label: `Semua` },
+    { key: 'inactive', label: `Tidak aktif` },
+    { key: 'active', label: `Aktif` },
+    { key: 'new', label: `Baru` },
+    { key: 'none', label: `Belum lunas` },
   ] as const
 
   function visitWithFilters(next: {
@@ -94,13 +81,16 @@ export default function AdminCustomers({ customers, filters }: Props) {
     threshold?: number
     page?: number
   }) {
+    setSelectedIds([])
+    const per = customers.meta.perPage !== 25 ? customers.meta.perPage : undefined
     router.get(
-      urlFor('admin.customers.index'),
+      baseUrl,
       {
-        search: next.search ?? filters.search,
+        search: (next.search ?? filters.search) || undefined,
         segment: next.segment ?? filters.segment,
         threshold: next.threshold ?? filters.threshold,
         page: next.page ?? 1,
+        per,
       },
       { preserveState: true, preserveScroll: true }
     )
@@ -108,7 +98,7 @@ export default function AdminCustomers({ customers, filters }: Props) {
 
   function handleSearchSubmit(event: SyntheticEvent) {
     event.preventDefault()
-    visitWithFilters({ search: searchInput, page: 1 })
+    visitWithFilters({ search: searchInput.trim(), page: 1 })
   }
 
   function toggleRow(id: number, checked: boolean) {
@@ -117,17 +107,13 @@ export default function AdminCustomers({ customers, filters }: Props) {
 
   function toggleAllOnPage(checked: boolean) {
     const pageIds = customers.items.map((item) => item.id)
-    if (checked) {
-      setSelectedIds((prev) => [...new Set([...prev, ...pageIds])])
-    } else {
-      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)))
-    }
+    setSelectedIds((prev) =>
+      checked ? [...new Set([...prev, ...pageIds])] : prev.filter((id) => !pageIds.includes(id))
+    )
   }
 
   async function openReminderPreview() {
-    if (selectedIds.length === 0) {
-      return
-    }
+    if (selectedIds.length === 0) return
     setIsLoadingPreview(true)
     try {
       const response = await fetch(urlFor('admin.customers.remind_preview'), {
@@ -154,9 +140,7 @@ export default function AdminCustomers({ customers, filters }: Props) {
   }
 
   function handleSendBackground() {
-    if (!previewItems || previewItems.length === 0) {
-      return
-    }
+    if (!previewItems || previewItems.length === 0) return
     setIsSending(true)
     router.post(
       urlFor('admin.customers.remind'),
@@ -184,389 +168,312 @@ export default function AdminCustomers({ customers, filters }: Props) {
     })
   }
 
-  async function handleCopy(password: string) {
+  async function handleCopy(text: string) {
     try {
-      await navigator.clipboard.writeText(password)
+      await navigator.clipboard.writeText(text)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      toast.success('Kata sandi sementara disalin.')
+      window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      // Clipboard API unavailable; password remains selectable in UI.
+      toast.error('Gagal menyalin kata sandi.')
     }
   }
 
-  const allOnPageSelected =
-    customers.items.length > 0 && customers.items.every((item) => selectedIds.includes(item.id))
+  const columns: DataTableColumn<OwnerCustomerRow>[] = [
+    {
+      key: 'customer',
+      header: 'Pelanggan',
+      render: (item) => (
+        <div className="flex flex-col">
+          <span className="font-semibold text-foreground">{item.fullName}</span>
+          <span className="font-mono text-xs text-muted-foreground">{item.phoneMasked}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'area',
+      header: 'Area',
+      cellClassName: 'text-muted-foreground',
+      render: (item) => item.area ?? '–',
+    },
+    {
+      key: 'paidCount',
+      header: 'Lunas',
+      headerClassName: 'text-right',
+      cellClassName: 'text-right whitespace-nowrap text-muted-foreground tabular-nums',
+      render: (item) => `${item.paidOrderCount} lunas`,
+    },
+    {
+      key: 'totalSpent',
+      header: 'Total belanja',
+      headerClassName: 'text-right',
+      cellClassName: 'text-right font-bold whitespace-nowrap text-foreground tabular-nums',
+      render: (item) => formatRupiah(item.totalSpent),
+    },
+    {
+      key: 'lastOrder',
+      header: 'Terakhir pesan',
+      render: (item) => (
+        <div className="flex flex-col text-xs">
+          <span className="text-foreground">{item.lastPaidAtLabel ?? 'Belum pernah'}</span>
+          <span className="text-muted-foreground">
+            Diingatkan: {item.lastRemindedAtLabel ?? 'Belum pernah'}
+          </span>
+        </div>
+      ),
+    },
+  ]
+
+  const exportUrl = urlFor(
+    'admin.exports.customers',
+    {},
+    {
+      qs: {
+        search: filters.search || undefined,
+        segment: filters.segment,
+        threshold: filters.threshold,
+      },
+    }
+  )
 
   return (
     <>
       <Head title="Pelanggan" />
-      <OwnerPageHeader
-        title="Pelanggan"
-        status="Riwayat belanja, segmen keaktifan, dan pengingat kembali."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={urlFor(
-                'admin.exports.customers',
-                {},
-                {
-                  qs: {
-                    search: filters.search || undefined,
-                    segment: filters.segment !== 'all' ? filters.segment : undefined,
-                    threshold: filters.threshold,
-                  },
-                }
-              )}
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              <IconDownload aria-hidden="true" className="mr-1.5 size-4" />
-              Ekspor Excel
-            </a>
-            <Button
-              type="button"
-              isDisabled={selectedIds.length === 0 || isLoadingPreview}
-              onPress={openReminderPreview}
-            >
-              <IconSend aria-hidden="true" className="mr-1.5 size-4" />
-              Ingatkan ({selectedIds.length})
-            </Button>
+
+      <div className={cn('flex flex-col gap-5', selectedIds.length > 0 && 'pb-36 md:pb-28')}>
+        <header className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-3xl leading-tight font-bold tracking-tight md:text-4xl">
+              Pelanggan
+            </h1>
+            <p className="text-sm text-muted-foreground">Nomor HP disamarkan</p>
           </div>
-        }
-      />
+          <a href={exportUrl} className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0')}>
+            <IconDownload aria-hidden="true" className="mr-1.5 size-4" />
+            Ekspor Excel
+          </a>
+        </header>
 
-      <div className="flex flex-col gap-6">
-        <Card>
-          <CardContent className="flex flex-col gap-4 pt-6">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
-                <div className="relative flex-1">
-                  <IconSearch
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-4.5 size-4 -translate-y-1/2 text-muted-foreground"
-                  />
-                  <Input
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Cari nama atau nomor HP..."
-                    aria-label="Cari pelanggan"
-                    className="pl-11"
-                  />
-                </div>
-                <Button type="submit" variant="outline" className="h-12">
-                  Cari
-                </Button>
-                {filters.search && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-12"
-                    onPress={() => {
-                      setSearchInput('')
-                      visitWithFilters({ search: '', page: 1 })
-                    }}
-                  >
-                    <IconX aria-hidden="true" className="size-4" />
-                    <span className="sr-only">Hapus pencarian</span>
-                  </Button>
-                )}
-              </form>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Ambang tidak aktif:
-                </span>
-                <ToggleGroup
-                  aria-label="Ambang hari tidak aktif"
-                  selectionMode="single"
-                  disallowEmptySelection
-                  selectedKeys={[String(filters.threshold)]}
-                  onSelectionChange={(keys) => {
-                    const first = [...keys][0]
-                    if (first) {
-                      visitWithFilters({ threshold: Number(first), page: 1 })
-                    }
-                  }}
-                  className="flex gap-1"
-                >
-                  {THRESHOLD_OPTIONS.map((days) => (
-                    <ToggleGroupItem
-                      key={days}
-                      id={String(days)}
-                      variant="outline"
-                      className="h-9 px-2.5 text-xs"
-                    >
-                      {days} hr
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <nav
+              aria-label="Filter segmen pelanggan"
+              className="scrollbar-none flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            >
               {segmentTabs.map((tab) => {
                 const isActive = filters.segment === tab.key
                 return (
-                  <Button
+                  <button
                     key={tab.key}
                     type="button"
-                    size="sm"
-                    variant={isActive ? 'default' : 'outline'}
-                    onPress={() => visitWithFilters({ segment: tab.key, page: 1 })}
+                    aria-pressed={isActive}
+                    onClick={() => visitWithFilters({ segment: tab.key, page: 1 })}
+                    className={cn(
+                      'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                      isActive
+                        ? 'border-foreground bg-foreground text-background'
+                        : 'border-foreground/15 bg-card text-foreground hover:bg-muted'
+                    )}
                   >
                     {tab.label}
-                  </Button>
+                  </button>
+                )
+              })}
+            </nav>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm text-muted-foreground">Tidak aktif setelah</span>
+              {THRESHOLD_OPTIONS.map((days) => {
+                const isActive = filters.threshold === days
+                return (
+                  <button
+                    key={days}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => visitWithFilters({ threshold: days, page: 1 })}
+                    className={cn(
+                      'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border px-3.5 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                      isActive
+                        ? 'border-foreground bg-foreground text-background'
+                        : 'border-foreground/15 bg-card text-foreground hover:bg-muted'
+                    )}
+                  >
+                    {days === 30 ? '30 hari' : days}
+                  </button>
                 )
               })}
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card>
-          <CardContent className="p-0">
-            {customers.items.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                Tidak ada pelanggan yang cocok dengan filter ini.
+          <form onSubmit={handleSearchSubmit} className="relative max-w-sm">
+            <IconSearch
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-4 size-4.5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Cari nama atau nomor"
+              aria-label="Cari pelanggan"
+              className="pr-10 pl-11"
+            />
+            {(searchInput || filters.search) && (
+              <button
+                type="button"
+                aria-label="Reset pencarian"
+                onClick={() => {
+                  setSearchInput('')
+                  visitWithFilters({ search: '', page: 1 })
+                }}
+                className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <IconX aria-hidden="true" className="size-4" />
+              </button>
+            )}
+          </form>
+        </div>
+
+        <DataTable
+          items={customers.items}
+          getKey={(item) => item.id}
+          columns={columns}
+          selection={{
+            selectedIds,
+            onToggle: toggleRow,
+            onToggleAll: toggleAllOnPage,
+            getRowLabel: (item) => `Pilih pelanggan ${item.fullName}`,
+          }}
+          empty={
+            <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+              <div className="flex size-12 items-center justify-center rounded-full bg-accent text-primary">
+                <IconUsers aria-hidden="true" className="size-6" />
+              </div>
+              <p className="font-semibold">Tidak ada pelanggan ditemukan</p>
+              <p className="text-sm text-muted-foreground">
+                Coba ubah segmen, ambang hari, atau kata kunci pencarian.
               </p>
-            ) : (
-              <>
-                <div className="hidden overflow-x-auto lg:block">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
-                        <th className="w-10 px-4 py-3">
-                          <Checkbox
-                            aria-label="Pilih semua di halaman ini"
-                            isSelected={allOnPageSelected}
-                            onChange={toggleAllOnPage}
-                          />
-                        </th>
-                        <th className="px-3 py-3">Pelanggan</th>
-                        <th className="px-3 py-3">Area</th>
-                        <th className="px-3 py-3">Pesanan lunas</th>
-                        <th className="px-3 py-3">Total belanja</th>
-                        <th className="px-3 py-3">Uang tertahan</th>
-                        <th className="px-3 py-3">Pertama / Terakhir</th>
-                        <th className="px-3 py-3">Segmen</th>
-                        <th className="px-3 py-3">Terakhir diingatkan</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {customers.items.map((customer) => (
-                        <tr key={customer.id}>
-                          <td className="px-4 py-3">
-                            <Checkbox
-                              aria-label={`Pilih ${customer.fullName}`}
-                              isSelected={selectedIds.includes(customer.id)}
-                              onChange={(checked) => toggleRow(customer.id, checked)}
-                            />
-                          </td>
-                          <td className="px-3 py-3">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-medium">{customer.fullName}</span>
-                              {!customer.isRegistered && (
-                                <Badge variant="outline" className="text-xs">
-                                  Belum daftar
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="font-mono text-xs text-muted-foreground">
-                              {customer.phoneMasked}
-                            </p>
-                          </td>
-                          <td className="px-3 py-3 text-muted-foreground">
-                            {customer.area ?? '—'}
-                          </td>
-                          <td className="px-3 py-3 tabular-nums">{customer.paidOrderCount}</td>
-                          <td className="px-3 py-3 font-medium tabular-nums">
-                            {formatRupiah(customer.totalSpent)}
-                          </td>
-                          <td className="px-3 py-3 tabular-nums">
-                            {customer.moneyHeld > 0 ? (
-                              <span className="font-semibold text-destructive">
-                                {formatRupiah(customer.moneyHeld)}
-                              </span>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td className="px-3 py-3 text-xs text-muted-foreground">
-                            {customer.firstPaidAtLabel && customer.lastPaidAtLabel
-                              ? `${customer.firstPaidAtLabel} · ${customer.lastPaidAtLabel}`
-                              : '—'}
-                          </td>
-                          <td className="px-3 py-3">
-                            <Badge variant={segmentBadgeVariant(customer.segment)}>
-                              {customer.segmentLabel}
-                            </Badge>
-                          </td>
-                          <td className="px-3 py-3 text-xs text-muted-foreground">
-                            {customer.lastRemindedAtLabel ?? 'Belum pernah'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+            </div>
+          }
+          pagination={{
+            meta: customers.meta,
+            only: ['customers'],
+            onNavigate: () => setSelectedIds([]),
+            pageHref: (page) =>
+              buildPageHref(
+                baseUrl,
+                {
+                  search: filters.search,
+                  segment: filters.segment,
+                  threshold: filters.threshold,
+                },
+                page
+              ),
+          }}
+          renderMobileRow={(item, checkbox) => (
+            <div className="flex items-start gap-3">
+              {checkbox}
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-sm font-semibold text-foreground">
+                    {item.fullName}
+                  </span>
+                  <span className="shrink-0 text-sm font-bold text-foreground tabular-nums">
+                    {formatRupiah(item.totalSpent)}
+                  </span>
                 </div>
+                <span className="font-mono text-xs text-muted-foreground">{item.phoneMasked}</span>
+                <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                  <span>{item.lastPaidAtLabel ?? 'Belum pernah'}</span>
+                  <span>{item.paidOrderCount} lunas</span>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  Diingatkan: {item.lastRemindedAtLabel ?? 'Belum pernah'}
+                </span>
+              </div>
+            </div>
+          )}
+        />
 
-                <ul className="divide-y divide-border lg:hidden">
-                  {customers.items.map((customer) => (
-                    <li key={customer.id} className="flex items-start gap-3 p-4">
-                      <Checkbox
-                        aria-label={`Pilih ${customer.fullName}`}
-                        isSelected={selectedIds.includes(customer.id)}
-                        onChange={(checked) => toggleRow(customer.id, checked)}
-                        className="mt-1"
-                      />
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-medium">{customer.fullName}</span>
-                            {!customer.isRegistered && (
-                              <Badge variant="outline" className="text-xs">
-                                Belum daftar
-                              </Badge>
-                            )}
-                          </div>
-                          <Badge variant={segmentBadgeVariant(customer.segment)}>
-                            {customer.segmentLabel}
-                          </Badge>
-                        </div>
-                        <p className="font-mono text-xs text-muted-foreground">
-                          {customer.phoneMasked}
-                          {customer.area ? ` · ${customer.area}` : ''}
-                        </p>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                          <span>
-                            {customer.paidOrderCount} lunas ·{' '}
-                            <strong className="tabular-nums">
-                              {formatRupiah(customer.totalSpent)}
-                            </strong>
-                          </span>
-                          {customer.moneyHeld > 0 && (
-                            <span className="font-semibold text-destructive tabular-nums">
-                              Tertahan: {formatRupiah(customer.moneyHeld)}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          Diingatkan: {customer.lastRemindedAtLabel ?? 'Belum pernah'}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+        <section className="flex flex-col gap-4 rounded-3xl bg-card p-5 sm:p-6">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">Reset kata sandi pelanggan</h2>
+            <p className="text-sm text-muted-foreground">
+              Buat kata sandi sementara untuk pelanggan yang lupa akses.
+            </p>
+          </div>
+
+          {resetResult && (
+            <Note tone="attention" className="rounded-3xl border-0 px-5 py-4">
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-semibold">
+                  Kata sandi sementara untuk {resetResult.customerName} ({resetResult.maskedPhone}):
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="rounded-full bg-card px-4 py-2 font-mono text-base font-bold text-foreground">
+                    {resetResult.temporaryPassword}
+                  </code>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 gap-1.5"
+                    onPress={() => handleCopy(resetResult.temporaryPassword)}
+                  >
+                    {copied ? <IconCheck className="size-4" /> : <IconCopy className="size-4" />}
+                    {copied ? 'Tersalin' : 'Salin'}
+                  </Button>
+                </div>
+                <p className="text-xs">
+                  Kata sandi ini hanya ditampilkan sekali. Segera kirimkan ke pelanggan melalui
+                  WhatsApp.
+                </p>
+              </div>
+            </Note>
+          )}
+
+          <Form
+            route="admin.customers.reset_password"
+            resetOnSuccess
+            className="flex flex-col gap-4 sm:flex-row sm:items-end"
+          >
+            {({ errors, processing }) => (
+              <>
+                <CsrfField />
+                <div className="flex-1">
+                  <PhoneInput
+                    id="reset-customer-phone"
+                    name="phone"
+                    label="Nomor WhatsApp pelanggan"
+                    error={errors.phone}
+                    required
+                  />
+                </div>
+                <Button type="submit" isDisabled={processing} className="h-12 shrink-0">
+                  {processing ? 'Memproses…' : 'Buat kata sandi sementara'}
+                </Button>
               </>
             )}
-
-            {customers.meta.lastPage > 1 && (
-              <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
-                <span>
-                  Halaman {customers.meta.currentPage} dari {customers.meta.lastPage} (
-                  {customers.meta.total} pelanggan)
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    isDisabled={customers.meta.currentPage <= 1}
-                    onPress={() => visitWithFilters({ page: customers.meta.currentPage - 1 })}
-                  >
-                    Sebelumnya
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    isDisabled={customers.meta.currentPage >= customers.meta.lastPage}
-                    onPress={() => visitWithFilters({ page: customers.meta.currentPage + 1 })}
-                  >
-                    Berikutnya
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <section aria-labelledby="heading-reset-sandi">
-          <Card>
-            <CardHeader>
-              <CardTitle id="heading-reset-sandi" className="flex items-center gap-2 text-lg">
-                <IconKey className="size-5" />
-                Reset Kata Sandi Pelanggan
-              </CardTitle>
-              <CardDescription>
-                Buat kata sandi sementara jika pelanggan lupa kata sandi. Semua perangkat pelanggan
-                akan dikeluarkan dan tindakan ini dicatat di log aktivitas.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              {resetResult && (
-                <Note tone="attention">
-                  <div className="flex flex-col gap-2">
-                    <p className="font-semibold">
-                      Kata sandi sementara untuk {resetResult.customerName} (
-                      {resetResult.maskedPhone})
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <code className="rounded bg-background px-2.5 py-1 font-mono text-base font-bold tracking-wider">
-                        {resetResult.temporaryPassword}
-                      </code>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 gap-1.5"
-                        onPress={() => handleCopy(resetResult.temporaryPassword)}
-                      >
-                        {copied ? (
-                          <IconCheck className="size-4" />
-                        ) : (
-                          <IconCopy className="size-4" />
-                        )}
-                        {copied ? 'Tersalin' : 'Salin'}
-                      </Button>
-                    </div>
-                    <p className="text-xs">
-                      Kata sandi ini hanya ditampilkan sekali. Segera kirimkan ke pelanggan melalui
-                      WhatsApp.
-                    </p>
-                  </div>
-                </Note>
-              )}
-
-              <Form
-                route="admin.customers.reset_password"
-                resetOnSuccess
-                className="flex flex-col gap-4 sm:flex-row sm:items-end"
-              >
-                {({ errors, processing }) => (
-                  <>
-                    <CsrfField />
-                    <div className="flex-1">
-                      <PhoneInput
-                        id="reset-customer-phone"
-                        name="phone"
-                        label="Nomor WhatsApp pelanggan"
-                        error={errors.phone}
-                        required
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      isDisabled={processing}
-                      className="h-11 shrink-0 text-base"
-                    >
-                      {processing ? 'Memproses…' : 'Buat Kata Sandi Sementara'}
-                    </Button>
-                  </>
-                )}
-              </Form>
-            </CardContent>
-          </Card>
+          </Form>
         </section>
       </div>
+
+      <BulkActionBar
+        count={selectedIds.length}
+        onClear={() => setSelectedIds([])}
+        isDisabled={isLoadingPreview}
+      >
+        <Button
+          type="button"
+          size="sm"
+          className="min-h-11 gap-1.5 bg-card text-primary hover:bg-card/90"
+          isDisabled={isLoadingPreview}
+          onPress={openReminderPreview}
+        >
+          <IconBrandWhatsapp aria-hidden="true" className="size-4" />
+          {isLoadingPreview ? 'Memuat…' : 'Kirim pengingat'}
+        </Button>
+      </BulkActionBar>
 
       <Dialog
         isOpen={previewItems !== null}
@@ -585,7 +492,7 @@ export default function AdminCustomers({ customers, filters }: Props) {
           {previewItems?.map((item) => {
             const isReminded = remindedIds.includes(item.id)
             return (
-              <div key={item.id} className="rounded-lg border border-border p-3 text-sm">
+              <div key={item.id} className="rounded-2xl border border-border p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">{item.fullName}</p>
@@ -607,7 +514,9 @@ export default function AdminCustomers({ customers, filters }: Props) {
                       </a>
                     ))}
                 </div>
-                <p className="mt-2 rounded bg-muted/60 p-2 text-xs text-foreground">{item.text}</p>
+                <p className="mt-2 rounded-xl bg-muted/60 p-2 text-xs text-foreground">
+                  {item.text}
+                </p>
               </div>
             )
           })}
