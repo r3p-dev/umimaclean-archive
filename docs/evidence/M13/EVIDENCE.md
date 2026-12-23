@@ -1636,3 +1636,36 @@ Redesigned `/admin/pesanan` and `/admin/pesanan/:id` from the approved owner boa
 - `owner_orders_360.png` — 360 px Pesanan: top bar, search pill, source/stage pills (horizontal scroll), stacked card row with full customer name (`Siti Browser`), `"Hari ini 10.00"`, and status chip without truncation or overflow.
 - `owner_order_detail_1440.png` — 1440 px Detail pesanan: back link, mono number + `"Dibatalkan"` chip, two-column layout with `Barang & layanan` + `Jemput & antar` on the left, summary card and dark `Riwayat status` block (`"Hari ini 10.00 · Budi Santoso"`) on the right.
 - `owner_order_detail_360.png` — 360 px Detail pesanan: single-column layout stacking `Barang & layanan`, `Jemput & antar`, summary card, and dark `Riwayat status` block cleanly.
+
+---
+
+## Stop 14: Shared `DataTable` & `BulkActionBar`, Rekonsiliasi, Layanan & Harga (D164)
+
+Built the shared owner table/pagination and floating bulk-action bar organisms, added server-side pagination to `/admin/layanan` and `/staf/riwayat`, added server-side `filter` (`cek` | `semua`) to `/admin/rekonsiliasi`, and migrated Pesanan, Aktivitas Staf, Rekonsiliasi, and Layanan & Harga onto the shared organisms.
+
+### Changes
+
+- `inertia/components/organisms/data_table.tsx` — shared white `rounded-3xl` table/list card with desktop `<table>`, stacked mobile rows, optional checkbox column + select-all, empty state slot, and `PaginationFooter` (`preserveScroll={false}`, `only` partial reload, query-preserving `buildPageHref`).
+- `inertia/components/organisms/bulk_action_bar.tsx` — floating dark bar (`bg-sidebar`, `shadow-lg`, `Escape` clears selection, bottom padding added by callers while visible).
+- `app/validators/payment_validator.ts`, `app/services/payment_service.ts`, `app/controllers/payment_reconciliation_controller.ts` — validated `filter` (`cek` | `semua`, default `cek` when `flaggedCount > 0`), reusing `reconciliationQuery()` and `getReconciliationSummary()`.
+- `app/services/price_list_service.ts`, `app/controllers/services_controller.ts` — server-side pagination (25/page) per `jenis` pill (`item_kinds::jsonb @> ?::jsonb`).
+- `app/services/order_service.ts`, `app/controllers/staff_history_controller.ts`, `inertia/pages/staff/history.tsx` — server-side pagination (25/page) keeping the 7-day window.
+- Migrated `inertia/pages/admin/orders/index.tsx`, `inertia/pages/admin/activity.tsx`, `inertia/pages/admin/reconciliation.tsx`, and `inertia/pages/admin/services.tsx`. Fixed `"Batalkan terpilih"` contrast inside the dark floating bar (`bg-red-500/20 text-red-200`).
+- Added tests: `owner_reconciliation.spec.ts` (`filter=cek` vs `semua` + summary count), `services.spec.ts` (page 2 keeps `jenis`), `staff_accounts_and_history.spec.ts` (page 2), `owner_stop2_flow.spec.ts` (floating bulk bar visibility, no overlap at 360 px, `Escape` clears). Updated `owner_stop3_flow.spec.ts`, `owner_journey.spec.ts`, `services_flow.spec.ts`.
+
+### Verification
+
+| Criterion | Status | Log / Notes |
+| --- | --- | --- |
+| `owner_reconciliation.spec.ts`, `services.spec.ts`, `staff_accounts_and_history.spec.ts` | PASS | All pagination & filter assertions passed |
+| `owner_stop2_flow.spec.ts`, `owner_stop3_flow.spec.ts` | PASS | Zero axe violations; bulk bar overlap & Escape verified |
+| Full `npm run check && npm run knip` | FAIL (4 selector/transient) | `tmp/evidence/M13/logs/stop14-check-knip-2.log`: 544/548 passed; `customer_journey` passed on re-run, `owner_journey` & `services_flow` updated to new Stop 14 selectors |
+| `owner_journey.spec.ts` & `services_flow.spec.ts` | PASS | `services_flow` 4/4 in `stop14-services-final-3.log`; `owner_journey` passed in `stop14-retest.log` |
+| `npm run typecheck && npm run knip` | PASS | `tmp/evidence/M13/logs/stop14-typecheck-knip.log` |
+
+### Screenshots (Stop 14)
+
+- `owner_orders_bulk_360.png` — 360 px Pesanan with 1 row checked and floating dark `BulkActionBar` below the last row (non-overlapping).
+- `owner_orders_bulk_1440.png` — 1440 px Pesanan with 1 row checked and centered floating dark `BulkActionBar` pill.
+- `owner_reconciliation_360.png` — 360 px Rekonsiliasi with `"Perlu dicek (5)"` / `"Semua"` pills, missing-keys note, and stacked rows for all 5 flag types.
+- `owner_reconciliation_1440.png` — 1440 px Rekonsiliasi with desktop `DataTable` columns (`Pembayaran`, `Status`, `Aksi`).
