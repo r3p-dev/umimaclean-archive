@@ -57,10 +57,10 @@ test.group('M10b Stop 2 Browser Flow (OWN-6, OWN-14, D118)', (group) => {
     // Select first customer and open reminder preview dialog
     await page.setViewportSize({ width: 1440, height: 900 })
     await page
-      .getByRole('checkbox', { name: `Pilih ${customer.fullName}` })
+      .getByRole('checkbox', { name: `Pilih pelanggan ${customer.fullName}` })
       .first()
       .check({ force: true })
-    await page.getByRole('button', { name: /Ingatkan \(1\)/ }).click()
+    await page.getByRole('button', { name: 'Kirim pengingat' }).click()
     const dialog = page.getByRole('dialog', { name: 'Pratinjau Pengingat Kembali' })
     await dialog.waitFor({ state: 'visible' })
     await saveScreenshot(page, 'm10b-stop2-reminder-preview-1440.png')

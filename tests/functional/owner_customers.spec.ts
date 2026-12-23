@@ -150,4 +150,32 @@ test.group('Owner Customers & Come-Back Reminders Functional (OWN-6, OWN-14, MSG
     res.assertStatus(302)
     res.assertHeader('location', '/admin/pelanggan')
   })
+
+  test('GET /admin/pelanggan respects per=10|25|50 and falls back to 25 for invalid values (D165)', async ({
+    client,
+    assert,
+  }) => {
+    const owner = await User.findByOrFail('role', Role.ADMIN)
+    for (let i = 1; i <= 14; i++) {
+      await User.create({
+        fullName: `Pelanggan Per ${String(i).padStart(2, '0')}`,
+        phone: `628127700${String(i).padStart(4, '0')}`,
+        password: 'password123',
+        role: Role.CUSTOMER,
+        isActive: true,
+      })
+    }
+
+    const per10 = await client.get('/admin/pelanggan?per=10').loginAs(owner).withInertia()
+    per10.assertStatus(200)
+    const p10 = (per10.inertiaProps as any).customers
+    assert.equal(p10.meta.perPage, 10)
+    assert.lengthOf(p10.items, 10)
+    assert.isAtLeast(p10.meta.lastPage, 2)
+
+    const invalid = await client.get('/admin/pelanggan?per=999').loginAs(owner).withInertia()
+    invalid.assertStatus(200)
+    const pInvalid = (invalid.inertiaProps as any).customers
+    assert.equal(pInvalid.meta.perPage, 25)
+  })
 })

@@ -322,7 +322,12 @@ test.group('Services & Pricing Browser Flow (M3a-fix)', (group) => {
         // Submit empty form to trigger validation error (disable native required check to test custom error).
         await formDialog
           .locator('form')
-          .evaluate((form) => (form as unknown as { setAttribute(k: string, v: string): void }).setAttribute('novalidate', ''))
+          .evaluate((form) =>
+            (form as unknown as { setAttribute(k: string, v: string): void }).setAttribute(
+              'novalidate',
+              ''
+            )
+          )
         const nameInput = formDialog.locator('#service-name')
         await nameInput.fill('')
         const submitBtn = formDialog.getByRole('button', { name: 'Simpan' })
