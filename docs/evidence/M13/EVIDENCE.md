@@ -1554,3 +1554,54 @@ Final small fix closing the staff area (one line added to **D159** in `docs/ARCH
 
 - `tmp/evidence/M13/screenshots/staff-pickup-active-360.png` — 360 px active pickup showing `TripRouteMap` with the `"Titik biru: posisi kamu. Pin: tujuan."` caption beneath the map frame (tiles are blank in the headless test environment without a running tile server).
 - `tmp/evidence/M13/screenshots/staff-delivery-active-360.png` — 360 px active delivery showing the same `TripRouteMap` component and caption.
+
+---
+
+## Stop 12: Owner shell, Ringkasan, Aktivitas Staf, Profil (D161)
+
+Redesigned the owner shell, dashboard (`Ringkasan`), activity log (`Aktivitas Staf`), and profile pages (`Profil` and sub-pages) from the approved owner boards.
+
+### Changes
+
+- `inertia/components/organisms/mobile_menu_sheet.tsx` — shared right-side `Sheet` menu (`w-4/5 max-w-75`, `rounded-l-3xl` matching D156, `aria-label="Tutup menu"` close button, scrollable pill nav, pinned footer slot) extracted from `StaffMenuSheet`.
+- `inertia/components/organisms/staff_navigation.tsx` — updated `StaffMenuSheet` to compose `MobileMenuSheet`.
+- `inertia/components/organisms/owner_navigation.tsx` & `inertia/components/templates/owner_layout.tsx` — dark `bg-sidebar` desktop nav (`w-60`, `md:` breakpoint, logo, `"OWNER"`, 8 pill links, separator, initials avatar + name → Profil, `"Buka aplikasi staf"`, `text-red-300` `"Keluar"` per D154); white phone top bar with `MobileMenuSheet` (`"Menu owner"`, 8 links + Profil, footer `"Buka aplikasi staf"` + `"Keluar"`).
+- `inertia/lib/navigation/owner_links.ts` — added `ownerAccountItems()` (Data diri and Kata sandi only) and `ownerProfileLink()`.
+- `inertia/components/templates/account_layout.tsx` — displays `Owner · <phone>` for `role === 'admin'`.
+- `app/models/user.ts` — exported `initialsFromName()` reused by `User.prototype.initials()` and `OwnerReportService.listActivityLogs()`.
+- `app/services/payment_service.ts` — extracted `reconciliationFlagsFor()` and `reconciliationQuery()`, added `getReconciliationSummary()` sharing the exact same query and flag rules as `listReconciliationPayments()`.
+- `app/services/owner_report_service.ts` — injected `PaymentService`; added `today.ordersOnline`/`ordersWalkIn`, `reconciliation`, `weeklyRevenue` (via shared `queryDailyRevenue()`), switched dashboard `servicesReport` to current calendar month in `Asia/Jakarta`, added `actorInitials` and `shortTimeLabel` to `ActivityLogItem`.
+- `inertia/pages/admin/dashboard.tsx` — date line + `h1 "Ringkasan"`, 4 `rounded-3xl` stat cards (`data-slot="stat-card"`), borderless `bg-amber-50 text-amber-900` warning banner (reusing `note.tsx` attention colors, hidden when 0), `"Omzet 7 hari"` plain-div bar chart with `sr-only` list, `"Layanan terlaris bulan ini"` progress bars, dark `bg-sidebar rounded-4xl` `"Aktivitas terbaru"` block.
+- `inertia/pages/admin/activity.tsx` — `h1 "Aktivitas Staf"`, subtitle, desktop-only `"Ekspor Excel"` pill (`hidden md:inline-flex`), scrollable category pill filters (`scrollbar-none`), white `rounded-3xl` list card with avatar, mono order number, `"Sensitif"` chip, and `shortTimeLabel`.
+- `inertia/pages/admin/profile.tsx`, `profile_edit.tsx`, `profile_password.tsx`, `profile_phone.tsx` — moved onto `AccountLayout` with Data diri and Kata sandi only.
+- Removed unused exports flagged by `knip`: `AccountIdentityCard`, `AccountCard` (`account_security.tsx`), `BackLink`, `EditProfileLink`, `PasswordLink` (`profile_forms.tsx`), and `formatPhone` / `normalizePhone` (`inertia/lib/phone.ts`).
+- `tests/unit/owner_report_service.spec.ts` — added test verifying dashboard reconciliation counts match `listReconciliationPayments` flags on seeded data.
+- `tests/browser/owner_stop1_flow.spec.ts` & `tests/browser/account_ui_flow.spec.ts` — updated copy/panel assertions for the redesigned Ringkasan, Aktivitas Staf, and Owner Profil.
+
+### Verification
+
+| Criterion | Status | Log / Notes |
+| --- | --- | --- |
+| `owner_report_service.spec.ts` & `owner_payment_reconciliation.spec.ts` (6/6) | PASS | Includes reconciliation count agreement test |
+| `owner_stop1_flow.spec.ts` (1/1) | PASS | Zero axe violations, captures after screenshots |
+| `every_page_axe.spec.ts` | PASS | `tmp/evidence/M13/logs/stop12-axe.log` (exit 0) |
+| `npm run typecheck && npm run knip` | PASS | `tmp/evidence/M13/logs/stop12-typecheck-knip.log` (exit 0) |
+| `npm run lint` | PASS | Passed inside `stop12-knip-lint-typecheck-2.log` before removing unused import in `phone.ts` |
+| Full `npm run check` | FAIL (pre-existing) | `tmp/evidence/M13/logs/stop12-check-2.log`: 535/542 passed; 5 in `production_owner_seed.spec.ts` (D160), 1 in `payments_flow.spec.ts` (old `/staf/proses` tab selector from Stop 10), 1 in `settings_flow.spec.ts` (missing `aria-label="Tutup menu"`, fixed afterwards in `mobile_menu_sheet.tsx`, re-run hit 60 s timeout) |
+
+### Screenshots (Stop 12)
+
+Before screenshots saved in `tmp/evidence/M13/before-stop12/`; after screenshots in `tmp/evidence/M13/screenshots/`:
+
+- `owner_dashboard_1440.png` — 1440 px Ringkasan: dark sidebar (`OWNER`), 4 stat cards in one row, `"Omzet 7 hari"` bar chart with value labels aligned above bars, `"Layanan terlaris bulan ini"` empty state, dark `"Aktivitas terbaru"` block.
+- `owner_dashboard_360.png` — 360 px Ringkasan: white top bar with menu button, 2×2 stat cards, single-column bar chart, services card, and dark activity block without horizontal overflow.
+- `owner_activity_1440.png` — 1440 px Aktivitas Staf: header with desktop `"Ekspor Excel"` pill, category filter pills with `"Autentikasi"` active, white list card with initials avatar and `10.01` timestamp.
+- `owner_activity_360.png` — 360 px Aktivitas Staf: `"Ekspor Excel"` hidden on phones, horizontally scrollable category pills, clean avatar row without overflow.
+- `profil-owner-1440.png` — 1440 px Profil: owner sidebar with user row highlighted, `AccountLayout` showing `Owner · 0812-9876-5432`, only Data diri and Kata sandi, and Data diri form on the right.
+- `profil-owner-360.png` — 360 px Profil: white top bar, `AccountLayout` menu-only view with `Owner · 0812-9876-5432`, Data diri, Kata sandi, and Keluar button.
+
+### Known differences from design boards
+
+- Mobile menu sheet radius is `rounded-l-3xl` (24 px, matching D156) instead of `rounded-l-[26px]`, staying on Tailwind's scale.
+- Warning banner uses `rounded-3xl` (24 px) instead of `rounded-[22px]`, reusing `bg-amber-50 text-amber-900` from `note.tsx`.
+- Profile `"Dipakai untuk masuk dan menerima kabar pesanan."` hint currently renders only for customers (`area === 'customer'`).
