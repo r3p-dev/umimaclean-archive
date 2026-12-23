@@ -65,6 +65,8 @@ export default function AccountLayout<Key extends string>({
                       {formatPhoneDisplay(user.phone)}
                       {user.createdAt && ` · sejak ${MONTH_YEAR.format(new Date(user.createdAt))}`}
                     </>
+                  ) : user.role === 'admin' ? (
+                    `Owner · ${formatPhoneDisplay(user.phone)}`
                   ) : (
                     // Staff see their role instead of the date they joined (D153).
                     `Staf · ${formatPhoneDisplay(user.phone)}`

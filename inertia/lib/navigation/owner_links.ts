@@ -1,4 +1,6 @@
-import type { NavigationItem } from '~/lib/navigation/links'
+import { IconLock, IconUser } from '@tabler/icons-react'
+import { urlFor } from '~/client'
+import type { AccountNavigationItem, NavigationItem } from '~/lib/navigation/links'
 
 export type OwnerSection =
   | 'ringkasan'
@@ -26,4 +28,29 @@ export const OWNER_PROFILE_LINK: NavigationItem<'profil'> = {
   key: 'profil',
   label: 'Profil',
   route: 'admin.profile',
+}
+
+export type OwnerAccountSection = 'data-diri' | 'kata-sandi'
+
+export function ownerAccountItems(): AccountNavigationItem<OwnerAccountSection>[] {
+  return [
+    {
+      key: 'data-diri',
+      label: 'Data diri',
+      description: 'Nama dan nomor WhatsApp',
+      href: urlFor('admin.profile.edit'),
+      icon: IconUser,
+    },
+    {
+      key: 'kata-sandi',
+      label: 'Kata sandi',
+      description: 'Ganti kata sandi akun',
+      href: urlFor('admin.password.edit'),
+      icon: IconLock,
+    },
+  ]
+}
+
+export function ownerProfileLink() {
+  return { label: 'Profil', href: urlFor('admin.profile') }
 }

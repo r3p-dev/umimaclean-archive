@@ -14,12 +14,14 @@ export default function OwnerLayout({
   children: ReactNode
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background sm:flex-row">
+    <div className="flex min-h-dvh flex-col bg-background md:flex-row">
       <OwnerSidebar active={active} />
-      <OwnerTopBar active={active} title={title} />
-      <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:px-7 sm:pt-6 sm:pb-7">
-        {children}
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <OwnerTopBar active={active} title={title} />
+        <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:px-7 md:pt-6 md:pb-7">
+          {children}
+        </main>
+      </div>
       <FlashToasts />
     </div>
   )

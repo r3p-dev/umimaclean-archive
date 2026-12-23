@@ -1,4 +1,6 @@
 import { useState, type ComponentType, type SVGProps } from 'react'
+import { Link } from '@adonisjs/inertia/react'
+import { usePage } from '@inertiajs/react'
 import {
   IconArrowsExchange,
   IconChartBar,
@@ -8,16 +10,15 @@ import {
   IconReceipt,
   IconSettings,
   IconTag,
+  IconTruckDelivery,
   IconUserCircle,
   IconUsers,
-  IconX,
 } from '@tabler/icons-react'
 import { cn } from 'cn'
 import Logo from '~/components/atoms/logo'
 import LogoutButton from '~/components/molecules/logout_button'
 import NavigationItem from '~/components/molecules/navigation_item'
-import { Button } from '~/components/ui/button'
-import { Sheet, SheetClose, SheetTitle } from '~/components/ui/sheet'
+import MobileMenuSheet from '~/components/organisms/mobile_menu_sheet'
 import {
   OWNER_NAVIGATION,
   OWNER_PROFILE_LINK,
@@ -36,124 +37,135 @@ const ICONS: Record<OwnerSection, ComponentType<SVGProps<SVGSVGElement>>> = {
   profil: IconUserCircle,
 }
 
-const ITEM = 'flex h-11 w-full items-center gap-2.5 rounded-md text-sm leading-none'
-
-function itemClass(isActive: boolean, isCompact: boolean) {
-  return cn(
-    ITEM,
-    isCompact ? 'max-lg:justify-center lg:px-2.5' : 'px-2.5',
-    isActive
-      ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
-      : 'font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-  )
-}
-
-function OwnerNavigationItems({
-  active,
-  isCompact,
-}: {
-  active?: OwnerSection
-  isCompact: boolean
-}) {
-  const labelClass = isCompact ? 'sr-only lg:not-sr-only' : undefined
+// The dark side nav of wide screens, mirroring the staff sidebar (D153, D161).
+export function OwnerSidebar({ active }: { active?: OwnerSection }) {
+  const { user } = usePage().props
 
   return (
-    <>
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 self-start bg-sidebar px-3 py-5 text-sidebar-foreground md:flex">
+      <div className="flex flex-col gap-2 px-2.5 pt-1 pb-5">
+        <Logo className="my-2 h-7 self-start text-sidebar-accent-foreground" />
+        <span className="text-xs font-bold tracking-widest uppercase">Owner</span>
+      </div>
       <nav aria-label="Navigasi owner" className="flex flex-col gap-1">
         {OWNER_NAVIGATION.map((item) => {
+          const isActive = item.key === active
           const ItemIcon = ICONS[item.key]
           return (
             <NavigationItem
               key={item.key}
               item={item}
-              isActive={item.key === active}
-              className={itemClass(item.key === active, isCompact)}
+              isActive={isActive}
+              className={cn(
+                'flex min-h-11 items-center gap-3 rounded-full px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring',
+                isActive
+                  ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
+                  : 'font-medium hover:bg-sidebar-accent/60'
+              )}
             >
-              <ItemIcon className="size-5 shrink-0" />
-              <span className={labelClass}>{item.label}</span>
+              <ItemIcon aria-hidden="true" className="size-5 shrink-0" />
+              {item.label}
             </NavigationItem>
           )
         })}
       </nav>
-      <div className="mt-auto flex flex-col gap-1 border-t border-sidebar-border pt-3">
+      <div className="mt-auto flex flex-col gap-1 border-t border-sidebar-border pt-4">
         <NavigationItem
           item={OWNER_PROFILE_LINK}
           isActive={active === 'profil'}
-          className={itemClass(active === 'profil', isCompact)}
-        >
-          <IconUserCircle className="size-5 shrink-0" />
-          <span className={labelClass}>{OWNER_PROFILE_LINK.label}</span>
-        </NavigationItem>
-        <LogoutButton
           className={cn(
-            itemClass(false, isCompact),
-            'text-red-300 hover:bg-red-500/15 hover:text-red-200'
+            'flex min-h-11 items-center gap-2.5 rounded-full px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring',
+            active === 'profil'
+              ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
+              : 'font-medium hover:bg-sidebar-accent/60'
           )}
-          labelClassName={labelClass}
-        />
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+          >
+            {user?.initials}
+          </span>
+          <span className="min-w-0 truncate">{user?.fullName}</span>
+        </NavigationItem>
+        <Link
+          route="staff.home"
+          className="flex min-h-11 items-center gap-3 rounded-full px-3 text-base font-medium outline-none hover:bg-sidebar-accent/60 focus-visible:ring-3 focus-visible:ring-sidebar-ring"
+        >
+          <IconTruckDelivery aria-hidden="true" className="size-5 shrink-0" />
+          Buka aplikasi staf
+        </Link>
+        {/* No token is a light red on the dark block: Tailwind's red-300, an exception (D154). */}
+        <LogoutButton className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-base font-medium text-red-300 outline-none hover:bg-sidebar-accent/60 focus-visible:ring-3 focus-visible:ring-sidebar-ring" />
       </div>
-    </>
-  )
-}
-
-export function OwnerSidebar({ active }: { active?: OwnerSection }) {
-  return (
-    <aside className="sticky top-0 hidden h-dvh w-18 shrink-0 flex-col gap-1 self-start bg-sidebar px-3 py-5 text-sidebar-foreground sm:flex lg:w-58">
-      <div className="hidden flex-col items-start gap-2 px-2.5 pt-1 pb-5 text-sidebar-accent-foreground lg:flex">
-        <Logo className="h-12" />
-        <span className="text-xs font-semibold tracking-widest text-sidebar-foreground uppercase">
-          Dasbor Owner
-        </span>
-      </div>
-      <div className="flex justify-center pt-0.5 pb-4 text-sidebar-accent-foreground lg:hidden">
-        <Logo variant="icon" className="size-8" />
-      </div>
-      <OwnerNavigationItems active={active} isCompact />
     </aside>
   )
 }
 
+// Phones: white top bar with logo, current screen title, and menu button opening the shared right side sheet (D156, D161).
 export function OwnerTopBar({ active, title }: { active?: OwnerSection; title: string }) {
-  const [isOpen, setOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(false)
 
   return (
-    <div className="flex h-14 items-center gap-2 bg-sidebar pr-3 pl-1 text-sidebar-accent-foreground sm:hidden">
-      <Button
-        variant="ghost"
-        size="icon-lg"
-        aria-label="Buka menu navigasi"
-        onPress={() => setOpen(true)}
-        className="text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-      >
-        <IconMenu2 className="size-6" />
-      </Button>
-      <Sheet
+    <>
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-card px-4 md:hidden">
+        <Logo className="h-6.5 shrink-0" />
+        <span className="ml-auto truncate text-sm font-semibold text-muted-foreground">
+          {title}
+        </span>
+        <button
+          type="button"
+          aria-label="Buka menu navigasi"
+          aria-expanded={isOpen}
+          aria-controls="owner-menu-sheet"
+          onClick={() => setIsOpen(true)}
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-background text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <IconMenu2 aria-hidden="true" className="size-5" />
+        </button>
+      </header>
+      <MobileMenuSheet
+        id="owner-menu-sheet"
+        title="Menu owner"
+        ariaLabel="Navigasi owner"
         isOpen={isOpen}
-        onOpenChange={setOpen}
-        side="left"
-        showCloseButton={false}
-        className="gap-1 bg-sidebar px-3 pt-3.5 pb-5 text-sidebar-foreground"
+        onOpenChange={setIsOpen}
+        footer={
+          <>
+            <Link
+              route="staff.home"
+              onClick={() => setIsOpen(false)}
+              className="flex min-h-12 items-center gap-3 rounded-full px-3.5 text-base font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <IconTruckDelivery aria-hidden="true" className="size-5 shrink-0" />
+              Buka aplikasi staf
+            </Link>
+            <LogoutButton className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-full px-3.5 text-base font-medium text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-3 focus-visible:ring-ring/50" />
+          </>
+        }
       >
-        <div className="flex items-start justify-between gap-2 pt-1 pb-4.5 pl-2.5 text-sidebar-accent-foreground">
-          <div className="flex flex-col gap-2">
-            <Logo className="h-12" />
-            <SheetTitle className="text-xs font-semibold tracking-widest text-sidebar-foreground uppercase">
-              Dasbor Owner
-            </SheetTitle>
-          </div>
-          <SheetClose
-            variant="ghost"
-            size="icon-lg"
-            aria-label="Tutup menu"
-            className="text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          >
-            <IconX className="size-5.5" />
-          </SheetClose>
-        </div>
-        <OwnerNavigationItems active={active} isCompact={false} />
-      </Sheet>
-      <Logo variant="icon" className="size-6" />
-      <p className="min-w-0 flex-1 truncate text-base font-semibold">{title}</p>
-    </div>
+        {[...OWNER_NAVIGATION, OWNER_PROFILE_LINK].map((item) => {
+          const isActive = item.key === active
+          const ItemIcon = ICONS[item.key]
+          return (
+            <div key={item.key} onClick={() => setIsOpen(false)}>
+              <NavigationItem
+                item={item}
+                isActive={isActive}
+                className={cn(
+                  'flex min-h-12 items-center gap-3 rounded-full px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  isActive
+                    ? 'bg-accent font-semibold text-primary'
+                    : 'font-medium text-foreground hover:bg-muted'
+                )}
+              >
+                <ItemIcon aria-hidden="true" className="size-5 shrink-0" />
+                {item.label}
+              </NavigationItem>
+            </div>
+          )
+        })}
+      </MobileMenuSheet>
+    </>
   )
 }

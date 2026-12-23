@@ -8,13 +8,12 @@ import {
   IconHome,
   IconUser,
   IconWashMachine,
-  IconX,
 } from '@tabler/icons-react'
 import { cn } from 'cn'
 import Logo from '~/components/atoms/logo'
 import LogoutButton from '~/components/molecules/logout_button'
 import NavigationItem from '~/components/molecules/navigation_item'
-import { Sheet, SheetClose, SheetTitle } from '~/components/ui/sheet'
+import MobileMenuSheet from '~/components/organisms/mobile_menu_sheet'
 import { STAFF_NAVIGATION, type StaffSection } from '~/lib/navigation/staff_links'
 
 const ICONS: Record<StaffSection, ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -89,65 +88,48 @@ export function StaffMenuSheet({
   const { user } = usePage().props
 
   return (
-    <Sheet
+    <MobileMenuSheet
+      id="staff-menu-sheet"
+      title="Menu"
+      ariaLabel="Navigasi staf"
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      side="right"
-      showCloseButton={false}
-      className="h-full w-4/5 max-w-75 gap-0 rounded-l-3xl border-0 bg-card p-0 shadow-lg sm:max-w-75"
-    >
-      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-        <SheetTitle className="text-lg font-bold tracking-tight">Menu</SheetTitle>
-        <SheetClose
-          variant="ghost"
-          size="icon"
-          className="size-11 rounded-full bg-background text-foreground hover:bg-muted"
-        >
-          <IconX aria-hidden="true" className="size-5" />
-          <span className="sr-only">Tutup menu</span>
-        </SheetClose>
-      </div>
-
-      <nav
-        id="staff-menu-sheet"
-        aria-label="Navigasi staf"
-        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-1"
-      >
-        {STAFF_NAVIGATION.map((item) => {
-          const isActive = item.key === active
-          const ItemIcon = ICONS[item.key]
-          return (
-            <div key={item.key} onClick={() => onOpenChange(false)}>
-              <NavigationItem
-                item={item}
-                isActive={isActive}
-                className={cn(
-                  'flex min-h-12 items-center gap-3 rounded-full px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  isActive
-                    ? 'bg-accent font-semibold text-primary'
-                    : 'font-medium text-foreground hover:bg-muted'
-                )}
-              >
-                <ItemIcon aria-hidden="true" className="size-5 shrink-0" />
-                {item.label}
-              </NavigationItem>
-            </div>
-          )
-        })}
-      </nav>
-
-      <div className="mt-auto flex flex-col gap-2.5 border-t border-border px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <span className="flex items-center gap-2.5 px-2.5 text-sm">
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-primary"
-          >
-            {user?.initials}
+      footer={
+        <>
+          <span className="flex items-center gap-2.5 px-2.5 text-sm">
+            <span
+              aria-hidden="true"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-primary"
+            >
+              {user?.initials}
+            </span>
+            <span className="min-w-0 truncate font-medium text-foreground">{user?.fullName}</span>
           </span>
-          <span className="min-w-0 truncate font-medium text-foreground">{user?.fullName}</span>
-        </span>
-        <LogoutButton className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-base font-medium text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-3 focus-visible:ring-ring/50" />
-      </div>
-    </Sheet>
+          <LogoutButton className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-base font-medium text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-3 focus-visible:ring-ring/50" />
+        </>
+      }
+    >
+      {STAFF_NAVIGATION.map((item) => {
+        const isActive = item.key === active
+        const ItemIcon = ICONS[item.key]
+        return (
+          <div key={item.key} onClick={() => onOpenChange(false)}>
+            <NavigationItem
+              item={item}
+              isActive={isActive}
+              className={cn(
+                'flex min-h-12 items-center gap-3 rounded-full px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                isActive
+                  ? 'bg-accent font-semibold text-primary'
+                  : 'font-medium text-foreground hover:bg-muted'
+              )}
+            >
+              <ItemIcon aria-hidden="true" className="size-5 shrink-0" />
+              {item.label}
+            </NavigationItem>
+          </div>
+        )
+      })}
+    </MobileMenuSheet>
   )
 }
