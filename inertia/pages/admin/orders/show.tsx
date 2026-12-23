@@ -1,17 +1,20 @@
 import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Link } from '@adonisjs/inertia/react'
 import { Head, router, usePage } from '@inertiajs/react'
-import { IconArrowLeft, IconBrandWhatsapp, IconPhoto } from '@tabler/icons-react'
+import {
+  IconBrandWhatsapp,
+  IconChevronLeft,
+  IconPhoto,
+  IconTruckDelivery,
+} from '@tabler/icons-react'
+import { cn } from 'cn'
 import type { OwnerOrderDetail } from '#services/order_service'
 import { urlFor } from '~/client'
 import Note from '~/components/atoms/note'
 import OrderStatusBadge from '~/components/atoms/order_status_badge'
 import LiveConnectionNotice from '~/components/molecules/live_connection_notice'
-import OwnerPageHeader from '~/components/organisms/owner_page_header'
 import OwnerLayout from '~/components/templates/owner_layout'
-import { Badge } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
   Dialog,
@@ -67,9 +70,7 @@ export default function AdminOrderShow({ order }: Props) {
 
   function handleCorrectionSubmit(event: SyntheticEvent) {
     event.preventDefault()
-    if (!editingPayment) {
-      return
-    }
+    if (!editingPayment) return
     const trimmedReason = payReason.trim()
     if (trimmedReason.length < 3) {
       setPayError('Alasan koreksi minimal 3 karakter.')
@@ -120,42 +121,45 @@ export default function AdminOrderShow({ order }: Props) {
     )
   }
 
+  const primaryPayment =
+    order.payments.find((p) => p.status === 'paid') ?? order.payments[0] ?? null
+  const declaredSummary = order.declaredItems
+    .reduce<Array<{ label: string; count: number }>>((acc, item) => {
+      const existing = acc.find((entry) => entry.label === item.itemKindLabel.toLowerCase())
+      if (existing) {
+        existing.count += 1
+      } else {
+        acc.push({ label: item.itemKindLabel.toLowerCase(), count: 1 })
+      }
+      return acc
+    }, [])
+    .map((entry) => `${entry.count} ${entry.label}`)
+    .join(', ')
+
   return (
     <>
       <Head title={`Pesanan ${order.number}`} />
-      <OwnerPageHeader title={`Pesanan ${order.number}`} />
 
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-2">
-            <Link
-              route="admin.orders.index"
-              className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
-              <IconArrowLeft className="size-4" />
-              Kembali ke daftar pesanan
-            </Link>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-mono text-2xl font-bold tracking-tight">{order.number}</h1>
-              <OrderStatusBadge status={order.status} />
-              <Badge variant="outline">{order.sourceLabel}</Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Dibuat {order.createdAtLabel} · Pengembalian: {order.returnMethodLabel}
-            </p>
+      <div className="flex flex-col gap-5">
+        <header className="flex flex-col gap-2">
+          <Link
+            route="admin.orders.index"
+            className="inline-flex min-h-11 w-fit items-center gap-1 text-sm font-semibold text-primary hover:underline"
+          >
+            <IconChevronLeft aria-hidden="true" className="size-4.5" />
+            Pesanan
+          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-mono text-3xl leading-tight font-bold tracking-tight md:text-4xl">
+              {order.number}
+            </h1>
+            <OrderStatusBadge status={order.status} />
           </div>
-
-          {order.canCancel && (
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-11"
-              onPress={() => setCancelOpen(true)}
-            >
-              Batalkan Pesanan
-            </Button>
-          )}
-        </div>
+          <p className="text-sm text-muted-foreground">
+            {order.source === 'walk_in' ? 'Di toko' : order.sourceLabel} · dipesan{' '}
+            {order.createdAtLabel} · {order.customer.fullName}
+          </p>
+        </header>
 
         <LiveConnectionNotice
           isDisconnected={live.isDisconnected}
@@ -164,7 +168,7 @@ export default function AdminOrderShow({ order }: Props) {
         />
 
         {cancelResult?.whatsappUrl && (
-          <Note tone="attention">
+          <Note tone="attention" className="rounded-3xl border-0 px-5 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium">
                 Kirim pemberitahuan pembatalan kepada {order.customer.fullName}:
@@ -182,275 +186,280 @@ export default function AdminOrderShow({ order }: Props) {
           </Note>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Pelanggan &amp; Jadwal</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold">{order.customer.fullName}</span>
-                {!order.customer.isRegistered && <Badge variant="secondary">belum daftar</Badge>}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+          <div className="flex min-w-0 flex-col gap-5">
+            <section className="flex flex-col gap-3">
+              <h2 className="text-lg font-bold tracking-tight">Barang &amp; layanan</h2>
+              <div className="rounded-3xl bg-card p-5 sm:p-6">
+                {order.inspectedItems.length === 0 ? (
+                  order.declaredItems.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Belum ada barang tercatat.</p>
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {order.declaredItems.map((item) => (
+                        <li key={item.id} className="py-3 first:pt-0 last:pb-0">
+                          <p className="font-semibold">{item.itemKindLabel}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {[item.brand, item.type, item.size].filter(Boolean).join(' · ') ||
+                              'Menunggu pemeriksaan'}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {order.inspectedItems.map((item) => {
+                      const lines =
+                        order.activeBill?.lines.filter((line) => line.orderItemId === item.id) ?? []
+                      return (
+                        <li key={item.id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
+                          <div>
+                            <p className="font-bold text-foreground">{item.itemKindLabel}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {[item.name, item.size, item.conditionNote]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </p>
+                          </div>
+                          {lines.length > 0 && (
+                            <ul className="flex flex-col gap-1 text-sm">
+                              {lines.map((line) => (
+                                <li
+                                  key={line.id}
+                                  className="flex items-baseline justify-between gap-3"
+                                >
+                                  <span className="text-foreground/90">{line.serviceName}</span>
+                                  <span className="shrink-0 font-medium tabular-nums">
+                                    {line.serviceType === 'addon' ? '+' : ''}
+                                    {formatRupiah(line.chargedPrice)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+
+                {order.activeBill && (
+                  <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-foreground pt-4">
+                    <span className="font-bold">Total</span>
+                    <span className="text-lg font-bold tabular-nums">
+                      {formatRupiah(order.activeBill.total)}
+                    </span>
+                  </div>
+                )}
               </div>
-              <p className="text-muted-foreground">WhatsApp: {order.customer.phoneMasked}</p>
-              {order.pickupScheduleLabel && (
-                <p>
-                  <span className="text-muted-foreground">Penjemputan:</span>{' '}
-                  {order.pickupScheduleLabel}
-                </p>
-              )}
-              {order.tripStaffName && (
-                <p>
-                  <span className="text-muted-foreground">Kurir aktif:</span> {order.tripStaffName}
-                </p>
-              )}
-              {order.deliveredToName && (
-                <p>
-                  <span className="text-muted-foreground">Diterima oleh:</span>{' '}
-                  {order.deliveredToName}
+
+              {declaredSummary && (
+                <p className="text-xs text-muted-foreground">
+                  Pelanggan menulis {order.declaredItems.length} barang ({declaredSummary}).
                 </p>
               )}
               {order.note && (
-                <p>
-                  <span className="text-muted-foreground">Catatan:</span> {order.note}
+                <p className="text-sm text-muted-foreground">
+                  Catatan pelanggan: <span className="text-foreground">{order.note}</span>
                 </p>
               )}
-            </CardContent>
-          </Card>
+            </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Alamat Pesanan</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {order.addresses.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Tidak ada alamat tersimpan.</p>
-              ) : (
-                <ul className="flex flex-col gap-3 text-sm">
-                  {order.addresses.map((address) => (
-                    <li key={address.id} className="rounded-lg border border-border p-3">
-                      <p className="font-semibold">
-                        {address.label} ({address.kind === 'pickup' ? 'Jemput' : 'Antar'})
+            <section className="flex flex-col gap-3">
+              <h2 className="text-lg font-bold tracking-tight">Jemput &amp; antar</h2>
+              <div className="divide-y divide-border rounded-3xl bg-card px-5 py-2 sm:px-6">
+                {order.addresses.length === 0 ? (
+                  <div className="flex items-start gap-3 py-3.5">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-foreground/80">
+                      <IconTruckDelivery aria-hidden="true" className="size-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-bold">{order.returnMethodLabel}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {order.customer.fullName}, {order.customer.phoneMasked}
                       </p>
-                      <p className="text-muted-foreground">
-                        {address.recipientName} · {address.recipientPhoneMasked}
-                      </p>
-                      <p className="mt-1">{address.addressText}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {address.kecamatan}, {address.city}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Barang &amp; Tagihan</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4 text-sm">
-              {order.inspectedItems.length > 0 ? (
-                <div>
-                  <p className="mb-2 font-semibold">Hasil Pemeriksaan</p>
-                  <ul className="divide-y divide-border">
-                    {order.inspectedItems.map((item) => (
-                      <li key={item.id} className="py-2 first:pt-0 last:pb-0">
-                        <p className="font-medium">
-                          {item.itemKindLabel} · {item.name}
-                          {item.size ? ` (${item.size})` : ''}
-                        </p>
-                        {item.conditionNote && (
-                          <p className="text-xs text-muted-foreground">{item.conditionNote}</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <div>
-                  <p className="mb-2 font-semibold">Barang Didaftarkan</p>
-                  <ul className="divide-y divide-border">
-                    {order.declaredItems.map((item) => (
-                      <li key={item.id} className="py-2 first:pt-0 last:pb-0">
-                        {item.itemKindLabel} · {item.type}
-                        {item.brand ? ` (${item.brand})` : ''} · {item.size}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {order.activeBill && (
-                <div className="border-t border-border pt-3">
-                  <p className="mb-2 font-semibold">Rincian Tagihan Aktif</p>
-                  <ul className="flex flex-col gap-1">
-                    {order.activeBill.lines.map((line) => (
-                      <li key={line.id} className="flex justify-between gap-2">
-                        <span>{line.serviceName}</span>
-                        <span className="tabular-nums">{formatRupiah(line.chargedPrice)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-2 flex justify-between border-t border-border pt-2 font-bold">
-                    <span>Total</span>
-                    <span className="tabular-nums">{formatRupiah(order.activeBill.total)}</span>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Pembayaran</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {order.payments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Belum ada catatan pembayaran.</p>
-              ) : (
-                <ul className="divide-y divide-border text-sm">
-                  {order.payments.map((payment) => (
-                    <li key={payment.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold">
-                          #{payment.id} · {payment.methodLabel}
-                          {payment.channel ? ` (${payment.channel})` : ''}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline">{payment.statusLabel}</Badge>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="min-h-11"
-                            onPress={() => openCorrection(payment)}
-                          >
-                            Koreksi
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap justify-between gap-2 text-muted-foreground">
-                        <span className="tabular-nums font-medium text-foreground">
-                          {formatRupiah(payment.amount)}
-                        </span>
-                        <span>{payment.paidAtLabel ?? payment.createdAtLabel}</span>
-                      </div>
-                      {payment.note && (
-                        <p className="text-xs text-muted-foreground">Catatan: {payment.note}</p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Linimasa Status</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="divide-y divide-border text-sm">
-                {order.events.map((event) => (
-                  <li key={event.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">{event.statusLabel}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {event.createdAtLabel}
-                      </span>
                     </div>
-                    <p className="text-xs text-muted-foreground">Oleh {event.actorName}</p>
-                    {event.note && <p className="text-sm">{event.note}</p>}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Foto Bukti &amp; Riwayat Pelanggan</CardTitle>
-              <CardDescription>
-                Riwayat pesanan lain milik {order.customer.fullName}.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4 text-sm">
-              {order.photos.length > 0 && (
-                <div>
-                  <p className="mb-2 font-semibold">Foto Bukti</p>
-                  <div className="flex flex-wrap gap-2">
-                    {order.photos.map((photo) =>
-                      photo.hasFile ? (
-                        <a
-                          key={photo.id}
-                          href={urlFor('proof_photos.show', { id: photo.id })}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                        >
-                          <IconPhoto className="size-4" />
-                          {photo.kindLabel}
-                        </a>
-                      ) : (
-                        <div
-                          key={photo.id}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground"
-                        >
-                          <IconPhoto aria-hidden="true" className="size-4 shrink-0" />
-                          <span>{photo.kindLabel}: Foto dihapus otomatis setelah 90 hari</span>
-                        </div>
-                      )
-                    )}
                   </div>
-                </div>
-              )}
-
-              <div>
-                <p className="mb-2 font-semibold">Riwayat Pesanan Pelanggan</p>
-                {order.customerHistory.length === 0 ? (
-                  <p className="text-muted-foreground">Belum ada pesanan lain.</p>
                 ) : (
-                  <ul className="divide-y divide-border">
-                    {order.customerHistory.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            route="admin.orders.show"
-                            routeParams={{ id: item.id }}
-                            className="font-mono font-semibold text-primary underline-offset-4 hover:underline"
-                          >
-                            {item.number}
-                          </Link>
-                          <OrderStatusBadge status={item.status} />
-                        </div>
-                        <div className="text-right text-xs text-muted-foreground">
-                          <p className="font-medium text-foreground tabular-nums">
-                            {item.billTotal !== null ? formatRupiah(item.billTotal) : '—'}
-                          </p>
-                          <p>{item.createdAtLabel}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  order.addresses.map((address) => (
+                    <div key={address.id} className="flex items-start gap-3 py-3.5">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-foreground/80">
+                        <IconTruckDelivery aria-hidden="true" className="size-5" />
+                      </span>
+                      <div className="min-w-0 text-sm">
+                        <p className="font-bold text-foreground">
+                          {address.kind === 'pickup' ? 'Jemput' : 'Diantar ke'} {address.label}
+                          {order.tripStaffName ? ` · ${order.tripStaffName}` : ''}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {address.addressText}, {address.kecamatan}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {address.recipientName}, {address.recipientPhoneMasked}
+                          {address.kind === 'delivery' && order.deliveredToName
+                            ? ` · Diterima ${order.deliveredToName}`
+                            : ''}
+                        </p>
+                        {address.kind === 'pickup' && order.pickupScheduleLabel && (
+                          <p className="text-muted-foreground">{order.pickupScheduleLabel}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))
                 )}
               </div>
-            </CardContent>
-          </Card>
+            </section>
+
+            {order.photos.length > 0 && (
+              <section className="flex flex-col gap-3">
+                <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
+                  <IconPhoto aria-hidden="true" className="size-5" />
+                  Foto bukti
+                </h2>
+                <div className="grid grid-cols-2 gap-3 rounded-3xl bg-card p-5 sm:grid-cols-3">
+                  {order.photos.map((photo) => (
+                    <figure key={photo.id} className="flex flex-col gap-1.5">
+                      {photo.hasFile ? (
+                        <img
+                          src={urlFor('proof_photos.show', { id: photo.id })}
+                          alt={photo.kindLabel}
+                          className="aspect-square w-full rounded-2xl object-cover"
+                        />
+                      ) : (
+                        <div className="flex aspect-square items-center justify-center rounded-2xl bg-muted text-xs text-muted-foreground">
+                          Foto dihapus
+                        </div>
+                      )}
+                      <figcaption className="text-xs text-muted-foreground">
+                        {photo.kindLabel} · {photo.createdAtLabel}
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {order.customerHistory.length > 0 && (
+              <section className="flex flex-col gap-3">
+                <h2 className="text-lg font-bold tracking-tight">Riwayat pesanan pelanggan</h2>
+                <ul className="divide-y divide-border rounded-3xl bg-card px-5 py-2 sm:px-6">
+                  {order.customerHistory.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          route="admin.orders.show"
+                          routeParams={{ id: item.id }}
+                          className="font-mono text-sm font-bold text-primary underline-offset-4 hover:underline"
+                        >
+                          {item.number}
+                        </Link>
+                        <OrderStatusBadge status={item.status} />
+                      </div>
+                      <div className="text-right text-xs text-muted-foreground">
+                        <p className="font-semibold text-foreground tabular-nums">
+                          {item.billTotal !== null ? formatRupiah(item.billTotal) : '–'}
+                        </p>
+                        <p>{item.createdAtLabel}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          <aside
+            aria-label="Ringkasan dan riwayat pesanan"
+            className="flex flex-col gap-4 lg:sticky lg:top-6"
+          >
+            <section className="flex flex-col gap-3.5 rounded-3xl bg-card p-5 sm:p-6">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm text-muted-foreground">Total</span>
+                <span className="text-xl font-bold tabular-nums">
+                  {order.activeBill ? formatRupiah(order.activeBill.total) : '–'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="text-muted-foreground">Pembayaran</span>
+                <span className="text-right font-semibold text-foreground">
+                  {primaryPayment
+                    ? `${primaryPayment.statusLabel} · ${primaryPayment.channel || primaryPayment.methodLabel}`
+                    : 'Belum ada tagihan'}
+                </span>
+              </div>
+
+              {order.payments.length > 0 && (
+                <div className="flex flex-col gap-2 pt-1">
+                  {order.payments.map((payment) => (
+                    <Button
+                      key={payment.id}
+                      type="button"
+                      variant="outline"
+                      className="h-12 w-full"
+                      onPress={() => openCorrection(payment)}
+                    >
+                      {order.payments.length === 1
+                        ? 'Koreksi pembayaran'
+                        : `Koreksi ${payment.methodLabel} #${payment.id}`}
+                    </Button>
+                  ))}
+                </div>
+              )}
+
+              {order.canCancel && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-12 w-full bg-destructive/10 font-semibold text-destructive hover:bg-destructive/15"
+                  onPress={() => setCancelOpen(true)}
+                >
+                  Batalkan pesanan
+                </Button>
+              )}
+            </section>
+
+            <section className="flex flex-col gap-4 rounded-4xl bg-sidebar p-5 text-sidebar-accent-foreground sm:p-6">
+              <h2 className="text-lg font-bold tracking-tight">Riwayat status</h2>
+              {order.events.length === 0 ? (
+                <p className="text-sm text-sidebar-foreground">Belum ada riwayat status.</p>
+              ) : (
+                <ol className="divide-y divide-sidebar-border">
+                  {order.events.map((event, index) => (
+                    <li key={event.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'mt-1.5 size-2.5 shrink-0 rounded-full',
+                          index === 0 ? 'bg-primary' : 'border border-primary'
+                        )}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-sidebar-accent-foreground">
+                          {event.statusLabel}
+                        </p>
+                        <p className="text-xs text-sidebar-foreground">
+                          {event.shortCreatedAtLabel} · {event.actorName}
+                        </p>
+                        {event.note && (
+                          <p className="mt-0.5 text-xs text-sidebar-foreground/80">{event.note}</p>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </aside>
         </div>
       </div>
 
       <Dialog isOpen={cancelOpen} onOpenChange={setCancelOpen}>
         <DialogHeader>
-          <DialogTitle>Batalkan Pesanan {order.number}?</DialogTitle>
+          <DialogTitle>Batalkan pesanan?</DialogTitle>
           <DialogDescription>
             Tindakan ini menghentikan kurir jika sedang bertugas, membatalkan QRIS aktif, dan
             menandai pembayaran lunas sebagai perlu refund.
@@ -458,7 +467,7 @@ export default function AdminOrderShow({ order }: Props) {
         </DialogHeader>
         <form onSubmit={handleCancelSubmit} className="mt-4 flex flex-col gap-4">
           <Field>
-            <FieldLabel htmlFor="owner-cancel-reason">Alasan pembatalan (wajib)</FieldLabel>
+            <FieldLabel htmlFor="owner-cancel-reason">Alasan (wajib)</FieldLabel>
             <Input
               id="owner-cancel-reason"
               value={reason}
@@ -475,7 +484,7 @@ export default function AdminOrderShow({ order }: Props) {
               Batal
             </DialogClose>
             <Button type="submit" variant="destructive" isDisabled={isSubmitting}>
-              {isSubmitting ? 'Memproses…' : 'Konfirmasi Pembatalan'}
+              {isSubmitting ? 'Memproses…' : 'Batalkan pesanan'}
             </Button>
           </DialogFooter>
         </form>
@@ -484,41 +493,59 @@ export default function AdminOrderShow({ order }: Props) {
       <Dialog
         isOpen={editingPayment !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setEditingPayment(null)
-          }
+          if (!open) setEditingPayment(null)
         }}
       >
         <DialogHeader>
-          <DialogTitle>Koreksi Pembayaran #{editingPayment?.id}</DialogTitle>
+          <DialogTitle>Koreksi pembayaran</DialogTitle>
           <DialogDescription>
-            Perubahan dicatat sebagai tindakan sensitif di log aktivitas.
+            Dicatat sebagai tindakan sensitif di Aktivitas Staf.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleCorrectionSubmit} className="mt-4 flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">Metode pembayaran</span>
+            <span className="text-sm font-semibold">Cara bayar</span>
             <div className="flex gap-2">
-              <Button
+              <button
                 type="button"
-                size="sm"
-                variant={payMethod === 'cash' ? 'default' : 'outline'}
-                className="min-h-11"
-                onPress={() => setPayMethod('cash')}
+                aria-pressed={payMethod === 'cash'}
+                onClick={() => setPayMethod('cash')}
+                className={cn(
+                  'inline-flex min-h-11 cursor-pointer items-center rounded-full border px-5 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  payMethod === 'cash'
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-foreground/15 bg-card text-foreground hover:bg-muted'
+                )}
               >
                 Tunai
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
-                size="sm"
-                variant={payMethod === 'qris' ? 'default' : 'outline'}
-                className="min-h-11"
-                onPress={() => setPayMethod('qris')}
+                aria-pressed={payMethod === 'qris'}
+                onClick={() => setPayMethod('qris')}
+                className={cn(
+                  'inline-flex min-h-11 cursor-pointer items-center rounded-full border px-5 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  payMethod === 'qris'
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-foreground/15 bg-card text-foreground hover:bg-muted'
+                )}
               >
                 QRIS
-              </Button>
+              </button>
             </div>
           </div>
+
+          <Field>
+            <FieldLabel htmlFor="correct-payment-amount">Nominal diterima (Rp)</FieldLabel>
+            <Input
+              id="correct-payment-amount"
+              type="number"
+              min={1}
+              value={payAmount}
+              onChange={(event) => setPayAmount(event.target.value)}
+              required
+            />
+          </Field>
 
           <Field>
             <FieldLabel htmlFor="correct-payment-channel">Kanal</FieldLabel>
@@ -528,18 +555,6 @@ export default function AdminOrderShow({ order }: Props) {
               onChange={(event) => setPayChannel(event.target.value)}
               placeholder="Contoh: Tunai, QRIS, Transfer BCA"
               maxLength={60}
-            />
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="correct-payment-amount">Nominal (Rp)</FieldLabel>
-            <Input
-              id="correct-payment-amount"
-              type="number"
-              min={1}
-              value={payAmount}
-              onChange={(event) => setPayAmount(event.target.value)}
-              required
             />
           </Field>
 
@@ -554,7 +569,7 @@ export default function AdminOrderShow({ order }: Props) {
             )}
 
           <Field>
-            <FieldLabel htmlFor="correct-payment-reason">Alasan koreksi (wajib)</FieldLabel>
+            <FieldLabel htmlFor="correct-payment-reason">Catatan (wajib)</FieldLabel>
             <Input
               id="correct-payment-reason"
               value={payReason}
@@ -572,7 +587,7 @@ export default function AdminOrderShow({ order }: Props) {
               Batal
             </DialogClose>
             <Button type="submit" isDisabled={isSubmitting}>
-              {isSubmitting ? 'Menyimpan…' : 'Simpan Koreksi'}
+              {isSubmitting ? 'Menyimpan…' : 'Simpan koreksi'}
             </Button>
           </DialogFooter>
         </form>
@@ -582,7 +597,7 @@ export default function AdminOrderShow({ order }: Props) {
 }
 
 AdminOrderShow.layout = (page: ReactNode) => (
-  <OwnerLayout active="pesanan" title="Detail Pesanan">
+  <OwnerLayout active="pesanan" title="Detail pesanan">
     {page}
   </OwnerLayout>
 )
