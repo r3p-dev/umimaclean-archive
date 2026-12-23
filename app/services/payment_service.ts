@@ -96,6 +96,15 @@ export type ReconciliationPaymentItem = {
   flags: ReconciliationFlag[]
 }
 
+export type ReconciliationSummary = {
+  total: number
+  refundDue: number
+  amountMismatch: number
+  cancelFailed: number
+  paidOrderWaiting: number
+  pendingExpired: number
+}
+
 export type ReconciliationPage = {
   items: ReconciliationPaymentItem[]
   meta: {
@@ -113,6 +122,31 @@ export type PaymentCorrectionInput = {
   amount?: number
   markAsPaid?: boolean
   reason: string
+}
+
+function reconciliationFlagsFor(
+  status: PaymentStatus,
+  orderStatus: OrderStatus,
+  expiresAt: DateTime | null,
+  now: DateTime
+): ReconciliationFlag[] {
+  const flags: ReconciliationFlag[] = []
+  if (status === PaymentStatus.REFUND_DUE) {
+    flags.push('refund_due')
+  }
+  if (status === PaymentStatus.CANCEL_FAILED) {
+    flags.push('cancel_failed')
+  }
+  if (status === PaymentStatus.AMOUNT_MISMATCH) {
+    flags.push('amount_mismatch')
+  }
+  if (status === PaymentStatus.PAID && orderStatus === OrderStatus.AWAITING_PAYMENT) {
+    flags.push('paid_order_waiting')
+  }
+  if (status === PaymentStatus.PENDING && expiresAt !== null && expiresAt < now) {
+    flags.push('pending_expired')
+  }
+  return flags
 }
 
 const RECONCILIATION_WINDOW_DAYS = 30
@@ -1255,19 +1289,8 @@ export default class PaymentService {
     return updatedPayment
   }
 
-  /**
-   * Lists recent QRIS charges (30-day window) plus any older unresolved flagged charges for
-   * `/admin/rekonsiliasi` with server-side pagination (OWN-5).
-   */
-  async listReconciliationPayments(
-    options: { page?: number; perPage?: number; now?: DateTime } = {}
-  ): Promise<ReconciliationPage> {
-    const page = Math.max(1, options.page ?? 1)
-    const perPage = Math.min(100, Math.max(1, options.perPage ?? 25))
-    const now = options.now ?? DateTime.now()
-    const windowStart = now.setZone(ZONE).startOf('day').minus({ days: RECONCILIATION_WINDOW_DAYS })
-
-    const paginated = await Payment.query()
+  private reconciliationQuery(windowStart: DateTime) {
+    return Payment.query()
       .where('method', PaymentMethod.QRIS)
       .where((query) => {
         query
@@ -1283,6 +1306,61 @@ export default class PaymentService {
               .whereHas('order', (oq) => oq.where('status', OrderStatus.AWAITING_PAYMENT))
           })
       })
+  }
+
+  /**
+   * Counts QRIS charges needing attention using the same query and flag rules as
+   * `listReconciliationPayments` (OWN-2, OWN-5).
+   */
+  async getReconciliationSummary(now: DateTime = DateTime.now()): Promise<ReconciliationSummary> {
+    const windowStart = now.setZone(ZONE).startOf('day').minus({ days: RECONCILIATION_WINDOW_DAYS })
+    const payments = await this.reconciliationQuery(windowStart).preload('order', (oq) =>
+      oq.select('id', 'status')
+    )
+
+    const summary: ReconciliationSummary = {
+      total: 0,
+      refundDue: 0,
+      amountMismatch: 0,
+      cancelFailed: 0,
+      paidOrderWaiting: 0,
+      pendingExpired: 0,
+    }
+
+    for (const payment of payments) {
+      const flags = reconciliationFlagsFor(
+        payment.status as PaymentStatus,
+        payment.order.status,
+        payment.expiresAt,
+        now
+      )
+      if (flags.length === 0) {
+        continue
+      }
+      summary.total += 1
+      if (flags.includes('refund_due')) summary.refundDue += 1
+      if (flags.includes('amount_mismatch')) summary.amountMismatch += 1
+      if (flags.includes('cancel_failed')) summary.cancelFailed += 1
+      if (flags.includes('paid_order_waiting')) summary.paidOrderWaiting += 1
+      if (flags.includes('pending_expired')) summary.pendingExpired += 1
+    }
+
+    return summary
+  }
+
+  /**
+   * Lists recent QRIS charges (30-day window) plus any older unresolved flagged charges for
+   * `/admin/rekonsiliasi` with server-side pagination (OWN-5).
+   */
+  async listReconciliationPayments(
+    options: { page?: number; perPage?: number; now?: DateTime } = {}
+  ): Promise<ReconciliationPage> {
+    const page = Math.max(1, options.page ?? 1)
+    const perPage = Math.min(100, Math.max(1, options.perPage ?? 25))
+    const now = options.now ?? DateTime.now()
+    const windowStart = now.setZone(ZONE).startOf('day').minus({ days: RECONCILIATION_WINDOW_DAYS })
+
+    const paginated = await this.reconciliationQuery(windowStart)
       .preload('order', (oq) => oq.preload('user'))
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
@@ -1290,26 +1368,7 @@ export default class PaymentService {
 
     const items: ReconciliationPaymentItem[] = paginated.all().map((payment) => {
       const status = payment.status as PaymentStatus
-      const flags: ReconciliationFlag[] = []
-      if (status === PaymentStatus.REFUND_DUE) {
-        flags.push('refund_due')
-      }
-      if (status === PaymentStatus.CANCEL_FAILED) {
-        flags.push('cancel_failed')
-      }
-      if (status === PaymentStatus.AMOUNT_MISMATCH) {
-        flags.push('amount_mismatch')
-      }
-      if (status === PaymentStatus.PAID && payment.order.status === OrderStatus.AWAITING_PAYMENT) {
-        flags.push('paid_order_waiting')
-      }
-      if (
-        status === PaymentStatus.PENDING &&
-        payment.expiresAt !== null &&
-        payment.expiresAt < now
-      ) {
-        flags.push('pending_expired')
-      }
+      const flags = reconciliationFlagsFor(status, payment.order.status, payment.expiresAt, now)
 
       return {
         id: payment.id,

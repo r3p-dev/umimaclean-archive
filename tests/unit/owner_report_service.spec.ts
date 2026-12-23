@@ -23,6 +23,7 @@ import Service from '#models/service'
 import Setting from '#models/setting'
 import User from '#models/user'
 import OwnerReportService from '#services/owner_report_service'
+import PaymentService from '#services/payment_service'
 
 let seq = 0
 
@@ -307,7 +308,7 @@ test.group('OwnerReportService (OWN-1, OWN-2)', (group) => {
     assert.equal(summary.today.ordersCreated, 1)
     assert.equal(summary.today.averagePerTransaction, 60_000)
 
-    // Services report covers last 30 days (excludes 75-day-old orders and replaced bills)
+    // Services report covers the current calendar month in Asia/Jakarta
     assert.equal(summary.servicesReport.length, 2)
     assert.equal(summary.servicesReport[0].serviceName, 'Medium Uji')
     assert.equal(summary.servicesReport[0].totalRevenue, 65_000)
@@ -323,5 +324,44 @@ test.group('OwnerReportService (OWN-1, OWN-2)', (group) => {
     const summary90 = await service.getSummary(now)
     assert.equal(summary90.inactiveCustomers.thresholdDays, 90)
     assert.equal(summary90.inactiveCustomers.count, 0)
+  })
+
+  test('dashboard reconciliation counts match listReconciliationPayments flags (OWN-2, OWN-5)', async ({
+    assert,
+  }) => {
+    await testUtils.db().seed()
+    const now = DateTime.now().setZone(ZONE)
+    const reportService = await app.container.make(OwnerReportService)
+    const paymentService = await app.container.make(PaymentService)
+
+    const summary = await reportService.getSummary(now)
+    const reconciliationPage = await paymentService.listReconciliationPayments({
+      page: 1,
+      perPage: 100,
+      now,
+    })
+    const flagged = reconciliationPage.items.filter((item) => item.flags.length > 0)
+
+    assert.equal(summary.reconciliation.total, flagged.length)
+    assert.equal(
+      summary.reconciliation.refundDue,
+      flagged.filter((item) => item.flags.includes('refund_due')).length
+    )
+    assert.equal(
+      summary.reconciliation.amountMismatch,
+      flagged.filter((item) => item.flags.includes('amount_mismatch')).length
+    )
+    assert.equal(
+      summary.reconciliation.cancelFailed,
+      flagged.filter((item) => item.flags.includes('cancel_failed')).length
+    )
+    assert.equal(
+      summary.reconciliation.paidOrderWaiting,
+      flagged.filter((item) => item.flags.includes('paid_order_waiting')).length
+    )
+    assert.equal(
+      summary.reconciliation.pendingExpired,
+      flagged.filter((item) => item.flags.includes('pending_expired')).length
+    )
   })
 })

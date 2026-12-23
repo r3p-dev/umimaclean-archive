@@ -6,6 +6,16 @@ import { DbRememberMeTokensProvider } from '@adonisjs/auth/session'
 import { Role, STAFF_ROLES } from '#enums/role_enum'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
+export function initialsFromName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+
+  if (parts.length > 1) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+  }
+
+  return parts[0]?.slice(0, 2).toUpperCase() ?? ''
+}
+
 export default class User extends compose(
   UserSchema,
   withAuthFinder(hash, { uids: ['phone'], passwordColumnName: 'password' })
@@ -55,12 +65,6 @@ export default class User extends compose(
   }
 
   initials() {
-    const parts = this.fullName.trim().split(/\s+/).filter(Boolean)
-
-    if (parts.length > 1) {
-      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-    }
-
-    return parts[0]?.slice(0, 2).toUpperCase() ?? ''
+    return initialsFromName(this.fullName)
   }
 }

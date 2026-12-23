@@ -3,6 +3,7 @@ import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import { ActivityCategory, ActivityCategoryLabel } from '#enums/activity_category_enum'
 import { CostCategory, CostCategoryLabel } from '#enums/cost_category_enum'
+import { OrderSource } from '#enums/order_source_enum'
 import { OrderStatus } from '#enums/order_status_enum'
 import { PaymentMethod, PaymentMethodLabel } from '#enums/payment_method_enum'
 import { PaymentStatus } from '#enums/payment_status_enum'
@@ -12,12 +13,15 @@ import { ZONE } from '#helpers/opening_hours'
 import { maskPhone } from '#helpers/phone'
 import ActivityLog from '#models/activity_log'
 import OperatingCost from '#models/operating_cost'
+import { initialsFromName } from '#models/user'
 import type User from '#models/user'
+import PaymentService, { type ReconciliationSummary } from '#services/payment_service'
 import SettingService from '#services/setting_service'
 
 export type ActivityLogItem = {
   id: number
   actorName: string
+  actorInitials: string
   actorRole: string | null
   category: string
   categoryLabel: string
@@ -28,6 +32,7 @@ export type ActivityLogItem = {
   orderNumber: string | null
   createdAtIso: string
   createdAtLabel: string
+  shortTimeLabel: string
 }
 
 export type ActivityLogPage = {
@@ -51,8 +56,12 @@ export type OwnerSummary = {
     revenue: number
     paidTransactions: number
     ordersCreated: number
+    ordersOnline: number
+    ordersWalkIn: number
     averagePerTransaction: number
   }
+  reconciliation: ReconciliationSummary
+  weeklyRevenue: DailyRevenueRow[]
   servicesReport: ServiceReportRow[]
   inactiveCustomers: {
     count: number
@@ -151,9 +160,24 @@ function formatOrderNumber(orderId: number | null): string | null {
   return `UMC-${String(orderId).padStart(5, '0')}`
 }
 
+function shortActivityTime(createdJakarta: DateTime, nowJakarta: DateTime): string {
+  const todayStart = nowJakarta.startOf('day')
+  const yesterdayStart = todayStart.minus({ days: 1 })
+  if (createdJakarta >= todayStart) {
+    return createdJakarta.toFormat('HH.mm')
+  }
+  if (createdJakarta >= yesterdayStart) {
+    return 'Kemarin'
+  }
+  return createdJakarta.toFormat('d LLL')
+}
+
 @inject()
 export default class OwnerReportService {
-  constructor(private settingService: SettingService) {}
+  constructor(
+    private settingService: SettingService,
+    private paymentService: PaymentService
+  ) {}
 
   /**
    * Lists staff and owner activity logs (OWN-1), excluding customer actions.
@@ -188,12 +212,15 @@ export default class OwnerReportService {
       query.where('category', category)
     }
 
+    const nowJakarta = DateTime.now().setZone(ZONE)
     const paginated = await query.paginate(page, perPage)
     const items: ActivityLogItem[] = paginated.all().map((log) => {
       const createdJakarta = log.createdAt.setZone(ZONE).setLocale('id')
+      const actorName = log.user?.fullName ?? 'Staf Dihapus'
       return {
         id: log.id,
-        actorName: log.user?.fullName ?? 'Staf Dihapus',
+        actorName,
+        actorInitials: log.user ? log.user.initials() : initialsFromName(actorName),
         actorRole: log.user?.role ?? null,
         category: log.category,
         categoryLabel: ActivityCategoryLabel[log.category as ActivityCategory] ?? log.category,
@@ -204,6 +231,7 @@ export default class OwnerReportService {
         orderNumber: formatOrderNumber(log.orderId),
         createdAtIso: log.createdAt.toISO() ?? '',
         createdAtLabel: createdJakarta.toFormat('d LLL yyyy, HH.mm'),
+        shortTimeLabel: shortActivityTime(createdJakarta, nowJakarta),
       }
     })
 
@@ -225,11 +253,11 @@ export default class OwnerReportService {
     const jakartaNow = now.setZone(ZONE)
     const todayStart = jakartaNow.startOf('day')
     const tomorrowStart = todayStart.plus({ days: 1 })
-    const thirtyDaysStart = todayStart.minus({ days: 29 })
+    const monthStart = jakartaNow.startOf('month')
 
     const todayStartDate = todayStart.toJSDate()
     const tomorrowStartDate = tomorrowStart.toJSDate()
-    const thirtyDaysStartDate = thirtyDaysStart.toJSDate()
+    const monthStartDate = monthStart.toJSDate()
 
     const paymentStats = await db
       .from('payments')
@@ -245,7 +273,11 @@ export default class OwnerReportService {
       .whereNot('status', OrderStatus.CANCELLED)
       .where('created_at', '>=', todayStartDate)
       .where('created_at', '<', tomorrowStartDate)
-      .count('* as ordersCreated')
+      .select(
+        db.raw('COUNT(*) as "ordersCreated"'),
+        db.raw('COUNT(*) FILTER (WHERE source = ?) as "ordersOnline"', [OrderSource.ONLINE]),
+        db.raw('COUNT(*) FILTER (WHERE source = ?) as "ordersWalkIn"', [OrderSource.WALK_IN])
+      )
       .first()
 
     const serviceRows = await db
@@ -254,7 +286,7 @@ export default class OwnerReportService {
       .innerJoin('payments', 'payments.order_id', 'bills.order_id')
       .whereNull('bills.replaced_at')
       .where('payments.status', PaymentStatus.PAID)
-      .where('payments.paid_at', '>=', thirtyDaysStartDate)
+      .where('payments.paid_at', '>=', monthStartDate)
       .where('payments.paid_at', '<', tomorrowStartDate)
       .groupBy('bill_lines.service_name')
       .select('bill_lines.service_name as serviceName')
@@ -265,10 +297,14 @@ export default class OwnerReportService {
       .limit(5)
 
     const thresholdDays = await this.settingService.getInactiveCustomerDays()
+    const reconciliation = await this.paymentService.getReconciliationSummary(now)
+    const weeklyRevenue = await this.queryDailyRevenue(todayStart.minus({ days: 6 }), todayStart)
 
     const revenue = Number(paymentStats?.revenue ?? 0)
     const paidTransactions = Number(paymentStats?.paidTransactions ?? 0)
     const ordersCreated = Number(orderStats?.ordersCreated ?? 0)
+    const ordersOnline = Number(orderStats?.ordersOnline ?? 0)
+    const ordersWalkIn = Number(orderStats?.ordersWalkIn ?? 0)
     const averagePerTransaction = paidTransactions > 0 ? Math.round(revenue / paidTransactions) : 0
 
     const servicesReport: ServiceReportRow[] = serviceRows.map((row) => ({
@@ -301,8 +337,12 @@ export default class OwnerReportService {
         revenue,
         paidTransactions,
         ordersCreated,
+        ordersOnline,
+        ordersWalkIn,
         averagePerTransaction,
       },
+      reconciliation,
+      weeklyRevenue,
       servicesReport,
       inactiveCustomers: {
         count: Number(inactiveCountRow?.total ?? 0),
@@ -537,6 +577,45 @@ export default class OwnerReportService {
     }
   }
 
+  private async queryDailyRevenue(start: DateTime, end: DateTime): Promise<DailyRevenueRow[]> {
+    const startJs = start.toJSDate()
+    const endExclusiveJs = end.plus({ days: 1 }).toJSDate()
+
+    const dailyRows = await db
+      .from('payments')
+      .where('status', PaymentStatus.PAID)
+      .where('paid_at', '>=', startJs)
+      .where('paid_at', '<', endExclusiveJs)
+      .groupByRaw("(paid_at AT TIME ZONE 'Asia/Jakarta')::date")
+      .select(db.raw("to_char((paid_at AT TIME ZONE 'Asia/Jakarta')::date, 'YYYY-MM-DD') as day"))
+      .count('* as transactions')
+      .sum('amount as revenue')
+
+    const dailyMap = new Map<string, { revenue: number; transactions: number }>()
+    for (const row of dailyRows) {
+      dailyMap.set(String(row.day), {
+        revenue: Number(row.revenue ?? 0),
+        transactions: Number(row.transactions ?? 0),
+      })
+    }
+
+    const dailyRevenue: DailyRevenueRow[] = []
+    let cursor = start
+    while (cursor <= end && dailyRevenue.length < 366) {
+      const iso = cursor.toISODate()!
+      const hit = dailyMap.get(iso)
+      dailyRevenue.push({
+        date: iso,
+        dateLabel: cursor.setLocale('id').toFormat('d LLL'),
+        revenue: hit?.revenue ?? 0,
+        transactions: hit?.transactions ?? 0,
+      })
+      cursor = cursor.plus({ days: 1 })
+    }
+
+    return dailyRevenue
+  }
+
   /**
    * Computes revenue, top services, payment mix, operating costs, and profit for an Asia/Jakarta
    * date range using the same paid-payment rule as getSummary (OWN-11, D126, D133).
@@ -573,37 +652,7 @@ export default class OwnerReportService {
     const startJs = start.toJSDate()
     const endExclusiveJs = end.plus({ days: 1 }).toJSDate()
 
-    const dailyRows = await db
-      .from('payments')
-      .where('status', PaymentStatus.PAID)
-      .where('paid_at', '>=', startJs)
-      .where('paid_at', '<', endExclusiveJs)
-      .groupByRaw("(paid_at AT TIME ZONE 'Asia/Jakarta')::date")
-      .select(db.raw("to_char((paid_at AT TIME ZONE 'Asia/Jakarta')::date, 'YYYY-MM-DD') as day"))
-      .count('* as transactions')
-      .sum('amount as revenue')
-
-    const dailyMap = new Map<string, { revenue: number; transactions: number }>()
-    for (const row of dailyRows) {
-      dailyMap.set(String(row.day), {
-        revenue: Number(row.revenue ?? 0),
-        transactions: Number(row.transactions ?? 0),
-      })
-    }
-
-    const dailyRevenue: DailyRevenueRow[] = []
-    let cursor = start
-    while (cursor <= end && dailyRevenue.length < 366) {
-      const iso = cursor.toISODate()!
-      const hit = dailyMap.get(iso)
-      dailyRevenue.push({
-        date: iso,
-        dateLabel: cursor.setLocale('id').toFormat('d LLL'),
-        revenue: hit?.revenue ?? 0,
-        transactions: hit?.transactions ?? 0,
-      })
-      cursor = cursor.plus({ days: 1 })
-    }
+    const dailyRevenue = await this.queryDailyRevenue(start, end)
 
     const serviceRows = await db
       .from('bill_lines')
