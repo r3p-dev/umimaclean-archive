@@ -59,7 +59,10 @@ test.group(
       await page.getByRole('button', { name: 'Batalkan Pesanan' }).click()
       await page.locator('#owner-cancel-reason').fill('Sepatu tidak bisa dicuci, uang dikembalikan')
       assert.deepEqual(await axeViolations(page), [], 'cancel dialog')
-      await page.getByRole('button', { name: 'Konfirmasi Pembatalan' }).click()
+      await page
+        .locator('[data-slot="dialog-content"]')
+        .getByRole('button', { name: 'Batalkan pesanan' })
+        .click()
       await page.locator('[data-slot="dialog-content"]').waitFor({ state: 'detached' })
       await payment.refresh()
       assert.equal(payment.status, PaymentStatus.REFUND_DUE)

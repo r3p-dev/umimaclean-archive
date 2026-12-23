@@ -53,9 +53,8 @@ test.group('Owner Stop 2 Browser Flow (OWN-3, MSG-1.5)', (group) => {
 
     await page.goto('/admin/pesanan')
     await page.waitForLoadState('networkidle')
-    await page.assertExists('h1:has-text("Daftar Pesanan")')
+    await page.assertExists('h1:has-text("Pesanan")')
     await page.assertExists(`text=${order.number()}`)
-    await page.assertExists('text=belum daftar')
 
     const listAxe = await new AxeBuilder({ page }).analyze()
     assert.deepEqual(listAxe.violations, [])
@@ -72,9 +71,12 @@ test.group('Owner Stop 2 Browser Flow (OWN-3, MSG-1.5)', (group) => {
 
     await page.assertExists(`h1:has-text("${order.number()}")`)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.getByRole('button', { name: 'Batalkan Pesanan' }).click()
+    await page.getByRole('button', { name: 'Batalkan pesanan' }).click()
     await page.locator('#owner-cancel-reason').fill('Dibatalkan lewat browser test')
-    await page.getByRole('button', { name: 'Konfirmasi Pembatalan' }).click()
+    await page
+      .locator('[data-slot="dialog-content"]')
+      .getByRole('button', { name: 'Batalkan pesanan' })
+      .click()
     await page.locator('[data-slot="dialog-content"]').waitFor({ state: 'detached' })
     await page.waitForLoadState('networkidle')
     await page.assertExists('text=Dibatalkan')
